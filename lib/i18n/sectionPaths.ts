@@ -1,4 +1,4 @@
-import { getTopic, isTrackId } from "@/lib/catalog";
+import { getTopic, isTrackId, topicFromConspectSegments } from "@/lib/catalog";
 import { isInterviewSectionTopic } from "@/lib/nav/navUtils";
 import { splitHref } from "@/lib/nav/search";
 import type { NavRootSectionId } from "@/lib/nav/types";
@@ -92,12 +92,13 @@ export function inferSectionForLegacyPath(
   }
   const segments = rest.slice(1).split("/").filter(Boolean);
   const trackSlug = segments[0];
-  const topicSlug = segments[1];
   if (!trackSlug || !isTrackId(trackSlug)) {
     return null;
   }
-  if (topicSlug) {
-    const topic = getTopic(trackSlug, topicSlug);
+  if (segments.length > 1) {
+    const topic =
+      topicFromConspectSegments(trackSlug, segments.slice(1)) ??
+      (segments[1] ? getTopic(trackSlug, segments[1]) : undefined);
     if (topic && isInterviewSectionTopic(topic)) {
       return "interviews";
     }

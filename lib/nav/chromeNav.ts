@@ -105,9 +105,11 @@ function chromeSubject(subject: NavSubject): NavSubject {
 }
 
 function chromeCluster(cluster: NavCluster): NavCluster {
+  const nestedClusters = cluster.nestedClusters?.map(chromeCluster);
   return {
     ...cluster,
     topics: cluster.topics.map(chromeTopic),
+    ...(nestedClusters?.length ? { nestedClusters } : {}),
   };
 }
 
@@ -224,11 +226,13 @@ function chromeSubjectShell(subject: NavSubject): NavSubject {
 }
 
 function chromeClusterShell(cluster: NavCluster): NavCluster {
+  const nestedClusters = cluster.nestedClusters?.map(chromeClusterShell);
   return {
     id: cluster.id,
     title: cluster.title,
     href: cluster.href,
     topics: cluster.topics.map(chromeTopicShell),
+    ...(nestedClusters?.length ? { nestedClusters } : {}),
   };
 }
 
@@ -257,11 +261,13 @@ function chromeSubjectSidebarOutline(subject: NavSubject): NavSubject {
 }
 
 function chromeClusterSidebarOutline(cluster: NavCluster): NavCluster {
+  const nestedClusters = cluster.nestedClusters?.map(chromeClusterSidebarOutline);
   return {
     id: cluster.id,
     title: cluster.title,
     href: cluster.href,
     topics: cluster.topics.map(chromeTopicSidebarOutline),
+    ...(nestedClusters?.length ? { nestedClusters } : {}),
   };
 }
 

@@ -1,4 +1,8 @@
+import { canonLegacyRedirectDestination } from "./catalog/legacyRedirectDestination";
+import { soleSubjectGroupedCanonicalRedirects } from "./catalog/topicPath";
 import { TRACK_IDS } from "./catalog";
+import { legacyFlatSlugRedirects } from "./catalog/legacyFlatSlugRedirects";
+import { unprefixedHandbookSectionRedirects } from "./catalog/unprefixedSectionRedirects";
 
 export const TRACK_SEGMENT = TRACK_IDS.join("|");
 
@@ -9,24 +13,43 @@ export type HandbookRedirect = {
 };
 
 function legacyRedirect(source: string, destination: string): HandbookRedirect {
-  return { source, destination, permanent: true };
+  return {
+    source,
+    destination: canonLegacyRedirectDestination(destination),
+    permanent: true,
+  };
+}
+
+function dedupeRedirectsBySource(
+  rules: readonly HandbookRedirect[],
+): readonly HandbookRedirect[] {
+  const seen = new Set<string>();
+  const out: HandbookRedirect[] = [];
+  for (const rule of rules) {
+    if (seen.has(rule.source)) {
+      continue;
+    }
+    seen.add(rule.source);
+    out.push(rule);
+  }
+  return out;
 }
 
 /** Specific renames must be registered before the track catch-alls. Next uses the first match. */
 export function handbookRedirects(): readonly HandbookRedirect[] {
   const track = `/:track(${TRACK_SEGMENT})`;
-  return [
+  return dedupeRedirectsBySource([
     { source: "/", destination: "/en", permanent: false },
     legacyRedirect("/instructions", "/en/instructions"),
-    legacyRedirect("/other/system-design", "/en/computer-science/system-design"),
+    legacyRedirect(
+      "/other/system-design",
+      "/en/computer-science/system-design",
+    ),
     legacyRedirect(
       "/:locale(en|ru)/data-structures",
       "/:locale/computer-science/data-structures",
     ),
-    legacyRedirect(
-      "/data-structures",
-      "/en/computer-science/data-structures",
-    ),
+    legacyRedirect("/data-structures", "/en/computer-science/data-structures"),
     legacyRedirect(
       "/:locale(en|ru)/data-structures/:topic",
       "/:locale/computer-science/:topic",
@@ -54,17 +77,37 @@ export function handbookRedirects(): readonly HandbookRedirect[] {
     legacyRedirect("/system-design/:topic", "/en/computer-science/:topic"),
     legacyRedirect(
       "/:locale(en|ru)/other/computer-science",
-      "/:locale/computer-science/computer-science",
+      "/:locale/computer-science/intro",
+    ),
+    legacyRedirect("/other/computer-science", "/en/computer-science/intro"),
+    legacyRedirect("/other/special", "/en/computer-science/intro"),
+    legacyRedirect("/other/paradigms", "/en/computer-science/intro"),
+    legacyRedirect("/other/special-paradigms", "/en/computer-science/intro"),
+    legacyRedirect(
+      "/:locale(en|ru)/computer-science/core/core",
+      "/:locale/computer-science/intro",
     ),
     legacyRedirect(
-      "/other/computer-science",
-      "/en/computer-science/computer-science",
+      "/:locale(en|ru)/computer-science/core/core/:hash*",
+      "/:locale/computer-science/intro/:hash*",
     ),
-    legacyRedirect("/other/special", "/en/computer-science/computer-science"),
-    legacyRedirect("/other/paradigms", "/en/computer-science/computer-science"),
+    legacyRedirect("/computer-science/core/core", "/en/computer-science/intro"),
     legacyRedirect(
-      "/other/special-paradigms",
-      "/en/computer-science/computer-science",
+      "/computer-science/core/core/:hash*",
+      "/en/computer-science/intro/:hash*",
+    ),
+    legacyRedirect(
+      "/:locale(en|ru)/computer-science/core",
+      "/:locale/computer-science/intro",
+    ),
+    legacyRedirect(
+      "/:locale(en|ru)/computer-science/core/:hash*",
+      "/:locale/computer-science/intro/:hash*",
+    ),
+    legacyRedirect("/computer-science/core", "/en/computer-science/intro"),
+    legacyRedirect(
+      "/computer-science/core/:hash*",
+      "/en/computer-science/intro/:hash*",
     ),
     legacyRedirect("/other/ai", "/en/ai"),
     legacyRedirect(
@@ -171,10 +214,7 @@ export function handbookRedirects(): readonly HandbookRedirect[] {
       "/backend/message-broker/:topic",
       "/en/advanced/message-broker/:topic",
     ),
-    legacyRedirect(
-      "/:locale(en|ru)/backend/cloud",
-      "/:locale/advanced/cloud",
-    ),
+    legacyRedirect("/:locale(en|ru)/backend/cloud", "/:locale/advanced/cloud"),
     legacyRedirect("/backend/cloud", "/en/advanced/cloud"),
     legacyRedirect(
       "/:locale(en|ru)/backend/cloud/:topic",
@@ -189,7 +229,7 @@ export function handbookRedirects(): readonly HandbookRedirect[] {
       "/system-design/sd-patterns",
       "/en/computer-science/special-patterns",
     ),
-    legacyRedirect("/backend/nodejs-runtime", "/en/backend/nodejs-core"),
+    legacyRedirect("/backend/nodejs-runtime", "/en/backend/nodejs/core"),
     legacyRedirect("/backend/nodejs-process", "/en/backend/nodejs-additional"),
     legacyRedirect(
       "/:locale(en|ru)/frontend/typescript-interview",
@@ -1481,7 +1521,10 @@ export function handbookRedirects(): readonly HandbookRedirect[] {
     ),
     legacyRedirect("/:locale(en|ru)/test/:path*", "/:locale/frontend"),
     legacyRedirect("/test/:path*", "/en/frontend"),
-    legacyRedirect(track, "/en/:track"),
+    ...legacyFlatSlugRedirects(),
+    ...soleSubjectGroupedCanonicalRedirects(),
+    ...unprefixedHandbookSectionRedirects(),
+    legacyRedirect(track, "/en/conspect/:track"),
     legacyRedirect(`${track}/:topic`, "/en/:track/:topic"),
-  ];
+  ]);
 }

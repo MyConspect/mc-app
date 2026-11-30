@@ -12,7 +12,7 @@ test("computer-science is first conspect track with four subject hubs", () => {
     (s) => s.slug,
   );
   assert.deepEqual(subjects, [
-    "core",
+    "intro",
     "data-structures",
     "algorithms",
     "system-design",
@@ -21,6 +21,6 @@ test("computer-science is first conspect track with four subject hubs", () => {
   const cards = trackBrowseCards("computer-science");
   assert.deepEqual(
     cards.map((c) => c.title),
-    ["Core", "Data Structures", "Algorithms", "System design"],
+    ["Intro", "Data Structures", "Algorithms", "System design"],
   );
 });

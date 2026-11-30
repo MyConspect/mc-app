@@ -23,26 +23,53 @@ test("legacy redirects are registered before the track catch-alls", () => {
   assert.ok(sources.indexOf("/other/system-design") < topicCatchIndex);
   assert.ok(sources.indexOf("/backend/nodejs-runtime") < topicCatchIndex);
   assert.equal(
-    redirects.find((redirect) => redirect.source === "/frontend/css-fundamentals")
-      ?.destination,
-    "/en/frontend/css-core",
+    redirects.find(
+      (redirect) => redirect.source === "/frontend/css-fundamentals",
+    )?.destination,
+    "/en/conspect/frontend/css/core",
   );
   assert.equal(
     redirects.find((redirect) => redirect.source === "/other/system-design")
       ?.destination,
-      "/en/computer-science/system-design",
+    "/en/conspect/computer-science/system-design",
   );
   assert.equal(
     redirects.find((redirect) => redirect.source === "/behavior")?.destination,
-    undefined,
+    "/en/conspect/behavior",
   );
   assert.equal(
     redirects.find((redirect) => redirect.source === "/test/test-ts-freshers")
       ?.destination,
-    "/en/frontend/ts-interview#gfe-test-typescript",
+    "/en/interviews/frontend/typescript/interview#gfe-test-typescript",
   );
   assert.equal(
-    redirects.find((redirect) => redirect.source === "/test/:path*")?.destination,
-    "/en/frontend",
+    redirects.find((redirect) => redirect.source === "/test/:path*")
+      ?.destination,
+    "/en/conspect/frontend",
+  );
+  assert.equal(
+    redirects.find(
+      (redirect) => redirect.source === "/:locale(en|ru)/backend/nodejs/core",
+    )?.destination,
+    "/:locale/conspect/backend/nodejs/core",
+  );
+  assert.equal(
+    redirects.find(
+      (redirect) =>
+        redirect.source === "/:locale(en|ru)/frontend/javascript/interview",
+    )?.destination,
+    "/:locale/interviews/frontend/javascript/interview",
+  );
+  assert.equal(
+    redirects.find(
+      (redirect) => redirect.source === "/frontend/core-browser-platform",
+    )?.destination,
+    "/en/conspect/frontend/core/platform",
+  );
+  assert.equal(
+    redirects.find(
+      (redirect) => redirect.source === "/computer-science/core/core",
+    )?.destination,
+    "/en/conspect/computer-science/intro",
   );
 });

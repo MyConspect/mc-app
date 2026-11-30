@@ -14,7 +14,7 @@ import {
   navTopicTreeContainsHref,
 } from "@/lib/nav/topicTree";
 import { hashIdFrom } from "@/lib/nav/navUtils";
-import { isActiveTrack } from "./active";
+import { isActiveHref, isActiveTrack } from "./active";
 import { crumbsForPath } from "./crumbs";
 import { isTopicAliasCluster } from "./shared";
 
@@ -102,7 +102,7 @@ function findSubjectForPath(
     if (entry.kind !== "subject") {
       continue;
     }
-    if (entry.subject.href === pathname) {
+    if (isActiveHref(pathname, entry.subject.href)) {
       return entry.subject;
     }
     for (const cluster of navSubjectClusters(entry.subject)) {

@@ -1,6 +1,11 @@
 export { CHROME, INSTRUCTIONS_HREF } from "./chrome";
 export { resolveConceptId } from "./conceptHash";
 export {
+  conceptPathHref,
+  conceptIdFromPathname,
+  splitTopicAndConceptPath,
+} from "./conceptPath";
+export {
   conceptIdFromFragment,
   readDomHandbookConceptId,
   resolveHandbookConceptId,

@@ -12,7 +12,10 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SidebarHighlightedText, useSearchMode } from "@/components/search";
-import { HANDBOOK_NAV_ASIDE_ID, HANDBOOK_SIDEBAR_ID } from "@/constants";
+import {
+  HANDBOOK_NAV_ASIDE_ID,
+  HANDBOOK_SIDEBAR_ID,
+} from "@/constants";
 import { useSidebarAsideScroll } from "../hooks/useSidebarAsideScroll";
 import {
   collectVisibleGroupSearchHits,
@@ -46,21 +49,23 @@ import {
   subscribeBookmarks,
 } from "@/lib/nav/bookmarks";
 import type { TrackId } from "@/lib/catalog";
+import { navigateTrackHeader } from "./navigateTrackHeader";
 import { NavChevron, NavFold } from "../ui/NavFold";
-import {
-  applySameDocumentHref,
-  followHandbookHref,
-  queueHandbookHref,
-} from "../utils/hash";
 import { useHandbookLocation } from "../hooks/useHandbookLocation";
-import { useStackPathPins } from "../hooks/useMdUp";
+import { navFoldInstant, useStackPathPins } from "../hooks/useMdUp";
 import { isActiveHref, isActiveTrack } from "../utils/location";
-import { pinNavElement, pinNavForHref } from "../utils/sidebarPin";
+import {
+  pinNavElement,
+  pinNavForHref,
+  releaseSidebarPin,
+} from "../utils/sidebarPin";
 import {
   measureNavChromeInset,
   measureOpenTrackGuideSpan,
   measureStickyCover,
   measureStickyPathVars,
+  registerStickyPathRemeasure,
+  requestStickyPathRemeasure,
   stickyVarsEqual,
   syncStickyScopeRelease,
   writeStickyVars,
@@ -74,8 +79,7 @@ import { isInterviewSectionTopic } from "@/lib/nav/navUtils";
 import {
   SidebarFoldScopeProvider,
   SidebarNavProvider,
-  closeNavSoon,
-  navPathPinned,
+  navPathPinnedForTrack,
   navTrackChromeActive,
   navTrackPathRailActive,
   navTrackSubjectPathHighlight,
@@ -94,6 +98,7 @@ import {
   activeTrackIdForActiveSection,
   focusedOpenTrackIdForSection,
   foldRevision,
+  trackFoldForHandbookHref,
   useSidebarOpen,
 } from "../hooks/useSidebarOpen";
 
@@ -117,6 +122,7 @@ export const TopicSidebar = memo(function TopicSidebar({
     highlightPathname,
     location,
     hash,
+    navOpenHash,
     activeConceptId: resolvedConceptId,
   } = useHandbookLocation();
   const mode = useSearchMode();
@@ -165,6 +171,7 @@ export const TopicSidebar = memo(function TopicSidebar({
     isTrackOpen,
     toggleTrackId,
     ensureTrackOpen,
+    switchTrackForNav,
     trackFolds,
     openTrackIds,
     getTrackFold,
@@ -172,7 +179,7 @@ export const TopicSidebar = memo(function TopicSidebar({
   } = useSidebarOpen({
     sections,
     pathname: highlightPathname,
-    hash: location.hash || hash,
+    hash: navOpenHash,
     searching,
     activeRootSectionId,
   });
@@ -186,9 +193,9 @@ export const TopicSidebar = memo(function TopicSidebar({
     },
     [router, activeRootSectionId],
   );
-  const navHash = location.hash || hash;
+  const navHash = navOpenHash;
   const navRevision = `${foldRevision(trackFolds, openTrackIds)}|${highlightPathname}|${navHash}`;
-  const stickyRevision = `${navRevision}|${searching}`;
+  const stickyRevision = `${navRevision}|${routeTrackId}|${searching}`;
   useSidebarAsideScroll({
     searching,
     pathname: highlightPathname,
@@ -198,6 +205,10 @@ export const TopicSidebar = memo(function TopicSidebar({
     activeConceptId: resolvedConceptId,
     highlightPathname,
   });
+
+  useLayoutEffect(() => {
+    releaseSidebarPin();
+  }, [openTrackIds]);
 
   const bookmarks = useSyncExternalStore(
     subscribeBookmarks,
@@ -219,6 +230,7 @@ export const TopicSidebar = memo(function TopicSidebar({
     [bookmarkKeys],
   );
   const stackPathPins = useStackPathPins();
+
   const focusedOpenTrackId = useMemo(
     () =>
       searching
@@ -247,12 +259,22 @@ export const TopicSidebar = memo(function TopicSidebar({
       query,
       mode,
       pathname: highlightPathname,
+      committedPathname: pathname,
       searching,
       first,
       goToPath,
       onNavigate,
     }),
-    [query, mode, highlightPathname, searching, first, goToPath, onNavigate],
+    [
+      query,
+      mode,
+      highlightPathname,
+      pathname,
+      searching,
+      first,
+      goToPath,
+      onNavigate,
+    ],
   );
   const foldValue = useMemo(
     () => ({
@@ -273,9 +295,10 @@ export const TopicSidebar = memo(function TopicSidebar({
     () => ({
       toggleTrackId,
       ensureTrackOpen,
+      switchTrackForNav,
       isTrackOpen,
     }),
-    [toggleTrackId, ensureTrackOpen, isTrackOpen],
+    [toggleTrackId, ensureTrackOpen, switchTrackForNav, isTrackOpen],
   );
 
   return (
@@ -321,6 +344,7 @@ export const TopicSidebar = memo(function TopicSidebar({
                 sectionId={sectionId}
               >
                 <TrackGroup
+                  sections={sections}
                   rootSectionId={sectionId}
                   activeRootSectionId={activeRootSectionId}
                   routeTrackId={routeTrackId}
@@ -339,6 +363,7 @@ export const TopicSidebar = memo(function TopicSidebar({
               {pathGroups.map((group) => (
                 <TrackGroup
                   key={group.id}
+                  sections={sections}
                   rootSectionId={activeRootSectionId}
                   activeRootSectionId={activeRootSectionId}
                   routeTrackId={routeTrackId}
@@ -353,7 +378,9 @@ export const TopicSidebar = memo(function TopicSidebar({
           </SidebarFoldScopeProvider>
         )}
       </nav>
-      {stackPathPins ? <StickyPathStyles revision={stickyRevision} /> : null}
+      {stackPathPins ? (
+        <StickyPathStyles revision={stickyRevision} />
+      ) : null}
     </SidebarNavProvider>
   );
 });
@@ -392,6 +419,8 @@ function StickyPathStyles({ revision }: { revision: string }) {
       cancelAnimationFrame(frame);
     };
   }, [syncPath, revision]);
+
+  useEffect(() => registerStickyPathRemeasure(syncPath), [syncPath]);
 
   useEffect(() => {
     const scroller = document.getElementById(HANDBOOK_NAV_ASIDE_ID);
@@ -466,6 +495,7 @@ function StickyPathStyles({ revision }: { revision: string }) {
 }
 
 const TrackGroup = memo(function TrackGroup({
+  sections,
   rootSectionId,
   activeRootSectionId,
   routeTrackId,
@@ -475,6 +505,7 @@ const TrackGroup = memo(function TrackGroup({
   searching,
   first,
 }: {
+  sections: readonly NavRootSection[];
   rootSectionId: NavRootSectionId;
   activeRootSectionId: NavRootSectionId;
   routeTrackId: TrackId | null;
@@ -484,7 +515,8 @@ const TrackGroup = memo(function TrackGroup({
   searching: boolean;
   first: { pathname: string; hash: string } | null;
 }) {
-  const { isTrackOpen, toggleTrackId, ensureTrackOpen } = useScopedTrackOpen();
+  const { isTrackOpen, toggleTrackId, ensureTrackOpen, switchTrackForNav } =
+    useScopedTrackOpen();
   const isLeafTrack = Boolean(group.leafTopic) && group.entries.length === 0;
   const leafHasConceptGroups =
     (group.leafTopic?.concepts ?? []).some((concept) =>
@@ -505,11 +537,7 @@ const TrackGroup = memo(function TrackGroup({
       leafHasConceptGroups);
   const hasSidebarChildren =
     group.entries.length > 0 || Boolean(group.hubTopic) || showLeafConcepts;
-  const {
-    onNavigate,
-    goToPath,
-    pathname: committedPathname,
-  } = useSidebarChrome();
+  const { onNavigate, goToPath, committedPathname } = useSidebarChrome();
   const {
     stackPathPins,
     highlightPathname,
@@ -536,7 +564,13 @@ const TrackGroup = memo(function TrackGroup({
   const onPathHeader =
     !searching && rootSectionId === activeRootSectionId && trackChrome;
   const onPathSticky = onPathHeader && pathRailActive;
-  const pinPath = navPathPinned(onPathSticky, trackActive, stackPathPins);
+  const pinPath = navPathPinnedForTrack(
+    group.id,
+    effectiveRouteTrackId,
+    onPathSticky,
+    trackActive,
+    stackPathPins,
+  );
   const needle = query.trim().toLowerCase();
   const trackHighlighted = searching
     ? needle.length > 0 && matchesQuery(group.title, needle)
@@ -580,71 +614,37 @@ const TrackGroup = memo(function TrackGroup({
     hasSidebarChildren &&
     (rootSectionId === "conspect" || rootSectionId === "interviews");
 
-  const navigateTrackFromHeader = (event: { preventDefault: () => void }) => {
-    if (onSectionHome && hasSidebarChildren) {
-      event.preventDefault();
-      if (!searching) {
-        const wasOpen = trackOpen;
-        toggleTrackId(group.id);
-        if (!wasOpen) {
-          patchFold(group.id, {
-            topicHref: null,
-            subjectHref: null,
-            clusterKey: null,
-            sectionKey: null,
-          });
-        }
-      }
-      return true;
-    }
-    if (!hasSidebarChildren) {
-      onNavigate?.();
-    }
-    if (!searching && trackOpen && hasSidebarChildren) {
-      event.preventDefault();
-      toggleTrackId(group.id);
-      patchFold(group.id, {
-        topicHref: null,
-        subjectHref: null,
-        clusterKey: null,
-        sectionKey: null,
-      });
-      const onTrackPath =
-        handbookLogicalPathname(committedPathname) ===
-        handbookLogicalPathname(navigateHref);
-      if (onTrackPath && window.location.hash) {
-        applySameDocumentHref(committedPathname, "", committedPathname);
-      }
-      return true;
-    }
-    const onTrackHub =
-      handbookLogicalPathname(committedPathname) ===
-        handbookLogicalPathname(navigateHref) && window.location.hash === "";
-    if (onTrackHub) {
-      return false;
-    }
-    if (committedPathname === navigateHref && window.location.hash) {
-      event.preventDefault();
-      applySameDocumentHref(committedPathname, "", committedPathname);
-      queueHandbookHref(navigateHref);
-      closeNavSoon(onNavigate, keepDrawerOpenOnTrackNav);
-      return true;
-    }
-    if (!onThisTrack) {
-      patchFold(group.id, {
-        topicHref: null,
-        subjectHref: null,
-        clusterKey: null,
-        sectionKey: null,
-      });
-    }
-    followHandbookHref(navigateHref, committedPathname, goToPath);
-    if (hasSidebarChildren) {
-      ensureTrackOpen(group.id);
-    }
-    closeNavSoon(onNavigate, keepDrawerOpenOnTrackNav);
-    return true;
-  };
+  const seedFoldForNavigateHref = useCallback(
+    (href: string) => {
+      const resolved = withHandbookSection(href, rootSectionId);
+      const { pathname, hash } = splitHref(resolved);
+      return trackFoldForHandbookHref(sections, pathname, hash);
+    },
+    [sections, rootSectionId],
+  );
+
+  const navigateTrackFromHeader = (event: { preventDefault: () => void }) =>
+    navigateTrackHeader({
+      event,
+      onSectionHome,
+      hasSidebarChildren,
+      searching,
+      trackOpen,
+      onThisTrack,
+      stackPathPins,
+      navigateHref,
+      committedPathname,
+      rootSectionId,
+      trackId: group.id,
+      keepDrawerOpenOnTrackNav,
+      onNavigate,
+      goToPath,
+      toggleTrackId,
+      patchFold,
+      switchTrackForNav,
+      ensureTrackOpen,
+      seedFoldForNavigateHref,
+    });
 
   const trackBody = (
     <>
@@ -657,7 +657,7 @@ const TrackGroup = memo(function TrackGroup({
           data-nav-path={pinPath ? "true" : undefined}
           onClick={(event) => {
             pinNavElement(event.currentTarget, {
-              hold: true,
+              hold: false,
               scrollIntoView: false,
             });
             if (navigateTrackFromHeader(event)) {
@@ -682,7 +682,7 @@ const TrackGroup = memo(function TrackGroup({
           data-nav-path={pinPath ? "true" : undefined}
           onClick={(event) => {
             pinNavElement(event.currentTarget, {
-              hold: true,
+              hold: false,
               scrollIntoView: false,
             });
             if (navigateTrackFromHeader(event)) {
@@ -704,7 +704,12 @@ const TrackGroup = memo(function TrackGroup({
           {chevron}
         </Link>
       )}
-      <NavFold open={hasSidebarChildren && trackOpen} instant={searching} unbox>
+      <NavFold
+        open={hasSidebarChildren && trackOpen}
+        instant={navFoldInstant(searching, stackPathPins)}
+        keepMounted={stackPathPins}
+        unbox
+      >
         <ul className={trackChildListClass(pathRailActive)}>
           {searching ? (
             <SearchHitList

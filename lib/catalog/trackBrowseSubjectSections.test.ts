@@ -33,7 +33,7 @@ test("Node.js track browse lists Core, Modules, HTTP, and Additional as bullets"
 });
 
 test("Computer Science track browse lists Core cluster topic under Core subject", () => {
-  const core = getSubject("computer-science", "core");
+  const core = getSubject("computer-science", "intro");
   assert.ok(core);
   const sections = localizedClusterSectionsForSubject(
     "en",
@@ -51,7 +51,7 @@ test("Computer Science track browse lists Core cluster topic under Core subject"
   );
   assert.ok(
     normalized[0]?.items[0]?.href.includes(
-      "/computer-science/computer-science",
+      "/computer-science/intro",
     ),
   );
 });

@@ -2,12 +2,16 @@
 
 import type { ReactNode } from "react";
 import { useLayoutEffect, useMemo } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { clusterHashRedirectTarget } from "@/lib/catalog/clusterHashRedirect";
+import { navigateHandbook } from "@/components/nav/navigateHandbook";
 import { useHandbookLocation } from "@/components/nav/hooks/useHandbookLocation";
 import { hashIdFrom } from "@/lib/nav/navUtils";
 import { chromeFor } from "@/lib/i18n/chrome";
 import { localeFromPathname } from "@/lib/i18n/paths";
 import type { SubjectClusterSection } from "@/lib/catalog/clusterConceptIndex";
+import { clusterIndexShouldSplitTopicGroups } from "@/lib/catalog/clusterIndexSplitPolicy";
+import { flattenSubjectClusterSectionsForIndex } from "@/lib/catalog/flattenSubjectClusterSections";
 import {
   filterSubjectHubClusterLayout,
   introConceptsForSubjectHubIndex,
@@ -73,11 +77,10 @@ export function SubjectIntroBody({
   };
   /** Nested multi-topic cluster rows (e.g. Architecture topic groups). */
   sectionsNested?: readonly SubjectClusterSection[];
-  titleTwinConceptsByClusterId?: Readonly<
-    Record<string, readonly Concept[]>
-  >;
+  titleTwinConceptsByClusterId?: Readonly<Record<string, readonly Concept[]>>;
 }) {
   const pathname = usePathname() ?? "/en";
+  const router = useRouter();
   const chrome = useMemo(
     () => chromeFor(localeFromPathname(pathname)),
     [pathname],
@@ -97,6 +100,19 @@ export function SubjectIntroBody({
       }),
     [hashId, focusConcepts, clusterIndex],
   );
+
+  useLayoutEffect(() => {
+    if (hubFocus.kind !== "cluster") {
+      return;
+    }
+    const target = clusterHashRedirectTarget(pathname, hubFocus.clusterId);
+    if (!target) {
+      return;
+    }
+    navigateHandbook(target, pathname, (path) => {
+      router.replace(path);
+    });
+  }, [hubFocus, pathname, router]);
 
   const conceptOpen = hubFocus.kind === "concept";
 
@@ -119,6 +135,14 @@ export function SubjectIntroBody({
     [clusterIndex, hubFocus],
   );
 
+  const splitClusterTopicGroups = useMemo(
+    () =>
+      clusterIndexShouldSplitTopicGroups(
+        flattenSubjectClusterSectionsForIndex(filteredClusterLayout),
+      ),
+    [filteredClusterLayout],
+  );
+
   const balancedEntries = useMemo(
     () =>
       buildConceptIndexBalancedEntries({
@@ -129,7 +153,7 @@ export function SubjectIntroBody({
         pathname,
         suppressIntroGroupHeadings: hubFocus.kind === "concept-group",
         suppressClusterHeadings: hubFocus.kind === "cluster",
-        splitClusterTopicGroups: true,
+        splitClusterTopicGroups,
       }),
     [
       filteredClusterLayout,
@@ -138,6 +162,7 @@ export function SubjectIntroBody({
       chrome,
       pathname,
       hubFocus.kind,
+      splitClusterTopicGroups,
     ],
   );
 

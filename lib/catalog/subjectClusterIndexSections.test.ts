@@ -7,7 +7,7 @@ const CLUSTER_HUB_SUBJECTS = [
   {
     track: "backend",
     slug: "nodejs",
-    clusters: ["core", "modules", "http", "additional"],
+    clusters: ["core", "http", "additional"],
   },
   {
     track: "databases",

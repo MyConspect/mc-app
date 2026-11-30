@@ -1,10 +1,12 @@
 import { isConceptGroupSectionId } from "./conceptGroupSection";
 import { resolveConceptId } from "./conceptHash";
+import { parseHandbookHashFragment } from "./handbookHash";
 import { hashIdFrom } from "./navUtils";
 
 export type HandbookConceptSources = {
   readonly pendingHash?: string;
   readonly locationHash?: string;
+  readonly pathConceptId?: string;
   readonly domConceptId?: string;
   readonly activeConceptId?: string;
   readonly bootConceptId?: string;
@@ -22,10 +24,18 @@ export function conceptIdFromFragment(
     ? hashOrId
     : `#${hashOrId}`;
   const raw = hashIdFrom(fragment);
-  if (!raw || isConceptGroupSectionId(raw)) {
+  if (!raw) {
     return "";
   }
-  return resolveConceptId(raw, concepts) || raw;
+  const { sectionId, conceptId } = parseHandbookHashFragment(raw);
+  const id = conceptId || (isConceptGroupSectionId(raw) ? "" : raw);
+  if (!id || isConceptGroupSectionId(id)) {
+    return "";
+  }
+  if (sectionId && !conceptId && isConceptGroupSectionId(sectionId)) {
+    return "";
+  }
+  return resolveConceptId(id, concepts) || id;
 }
 
 export function readDomHandbookConceptId(): string {
@@ -46,10 +56,13 @@ export function resolveHandbookConceptId(
   sources: HandbookConceptSources,
 ): string {
   const pending = conceptIdFromFragment(sources.pendingHash ?? "", concepts);
+  const path = sources.pathConceptId?.trim() ?? "";
+  const pathResolved = path ? resolveConceptId(path, concepts) || path : "";
   const location = conceptIdFromFragment(sources.locationHash ?? "", concepts);
   const dom = conceptIdFromFragment(sources.domConceptId ?? "", concepts);
   const active = sources.activeConceptId?.trim() ?? "";
   const boot = sources.bootConceptId?.trim() ?? "";
-  const raw = pending || location || dom || active || boot;
+  const raw =
+    pending || pathResolved || location || dom || active || boot;
   return resolveConceptId(raw, concepts) || raw;
 }

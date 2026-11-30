@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { HANDBOOK_SIDEBAR_ID, NAV_FOLD_OPEN_MS } from "@/constants";
+import { HANDBOOK_SIDEBAR_ID } from "@/constants";
+import { isStackPathPinsViewport, sidebarFoldSettleMs } from "./useMdUp";
 import { splitHref } from "@/lib/nav";
 import {
-  isSidebarPinHeld,
+  releaseSidebarPin,
   resetNavAsideScroll,
   restoreSidebarPin,
-  scrollSidebarActivePath,
   scrollSidebarHit,
   shouldResetNavAsideScroll,
 } from "../utils/sidebarPin";
@@ -47,20 +47,18 @@ export function useSidebarAsideScroll({
       const previous = prevPathnameRef.current;
       prevPathnameRef.current = pathname;
       if (shouldResetNavAsideScroll(previous, pathname)) {
-        if (isSidebarPinHeld()) {
-          skipPinRestoreRef.current = false;
-        } else {
-          skipPinRestoreRef.current = true;
-          resetNavAsideScroll();
-        }
+        releaseSidebarPin();
+        skipPinRestoreRef.current = true;
       }
       return;
     }
-    restoreSidebarPin();
+    if (!isStackPathPinsViewport()) {
+      restoreSidebarPin();
+    }
   }, [searching, navRevision, pathname, hash]);
 
   useEffect(() => {
-    if (searching) {
+    if (searching || isStackPathPinsViewport()) {
       return;
     }
     const frame = window.requestAnimationFrame(() => {
@@ -68,17 +66,22 @@ export function useSidebarAsideScroll({
         restoreSidebarPin();
       }
     });
-    const later = window.setTimeout(() => {
-      if (skipPinRestoreRef.current) {
-        scrollSidebarActivePath();
-        skipPinRestoreRef.current = false;
-        return;
-      }
-      restoreSidebarPin();
-    }, NAV_FOLD_OPEN_MS + 20);
+    const foldSettleMs = sidebarFoldSettleMs(isStackPathPinsViewport());
+    let later = 0;
+    if (foldSettleMs > 0) {
+      later = window.setTimeout(() => {
+        if (skipPinRestoreRef.current) {
+          skipPinRestoreRef.current = false;
+          return;
+        }
+        restoreSidebarPin();
+      }, foldSettleMs);
+    }
     return () => {
       window.cancelAnimationFrame(frame);
-      window.clearTimeout(later);
+      if (later) {
+        window.clearTimeout(later);
+      }
     };
   }, [navRevision, pathname, hash, searching]);
 

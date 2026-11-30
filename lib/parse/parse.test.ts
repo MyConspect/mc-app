@@ -1,24 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  canonicalLinkHash,
   collectConceptBlocks,
   extractInterviewAnchorTitles,
   parseTopicOutline,
+  slugify,
 } from "./parse";
 
-test("canonicalLinkHash turns nodejs hashes into slugify(title) ids", () => {
+test("slugify preserves punctuation word breaks for concept ids", () => {
   assert.equal(
-    canonicalLinkHash(
-      "How does Node.js handle child threads?",
-      "#how-does-nodejs-handle-child-threads",
-    ),
-    "#how-does-node-js-handle-child-threads",
+    slugify("How does Node.js handle child threads?"),
+    "how-does-node-js-handle-child-threads",
   );
-  assert.equal(canonicalLinkHash("Event loop", "#event-loop"), "#event-loop");
+  assert.equal(slugify("Event loop"), "event-loop");
   assert.equal(
-    canonicalLinkHash("Interview", "#interview-practice"),
-    "#interview-practice",
+    slugify("Explain process.nextTick()."),
+    "explain-process-nexttick",
   );
 });
 
@@ -389,10 +386,7 @@ test("interview collection wrappers flatten to grouped questions in the outline"
     outline[0]?.title,
     "What are the data types present in JavaScript?",
   );
-  assert.equal(
-    outline[0]?.id,
-    "what-are-the-data-types-present-in-javascript",
-  );
+  assert.equal(outline[0]?.id, "what-are-the-data-types-present-in-javascript");
   assert.equal(outline[1]?.group, "JavaScript Fundamentals");
   assert.equal(
     outline[1]?.title,

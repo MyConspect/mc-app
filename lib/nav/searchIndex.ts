@@ -1,3 +1,4 @@
+import { conceptPathHref } from "./conceptPath";
 import { navSubjectClusters } from "./subjectClusters";
 import type {
   NavCluster,
@@ -290,7 +291,7 @@ function indexEntry(
 }
 
 function conceptHref(topicHrefValue: string, conceptId: string): string {
-  return `${topicHrefValue}#${conceptId}`;
+  return conceptPathHref(topicHrefValue, conceptId);
 }
 
 function postingHas(posting: readonly number[], id: number): boolean {

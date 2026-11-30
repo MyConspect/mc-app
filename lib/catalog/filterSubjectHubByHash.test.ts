@@ -30,6 +30,7 @@ test("resolveSubjectHubHashFocus maps frontend platform cluster hash", () => {
   assert.equal(subjectIntroTopicSlug(core), undefined);
   const sections = localizeSubjectClusterSections(
     "en",
+    core,
     subjectClusterCards(core),
   );
   const layout = { sections };
@@ -44,6 +45,38 @@ test("resolveSubjectHubHashFocus maps frontend platform cluster hash", () => {
   }
 });
 
+test("javascript hub #core merges nested index depth", () => {
+  const javascript = getSubject("frontend", "javascript");
+  assert.ok(javascript);
+  const shallow = subjectClusterSectionsForLocale("en", javascript, {
+    multiTopicChildren: "topics",
+  });
+  const nested = subjectClusterSectionsForLocale("en", javascript, {
+    multiTopicChildren: "nested",
+  });
+  const shallowCore = shallow.find((section) => section.cluster.id === "core");
+  const nestedCore = nested.find((section) => section.cluster.id === "core");
+  assert.ok(shallowCore && nestedCore);
+  assert.ok(
+    nestedCore.items.length > shallowCore.items.length,
+    "nested core should inline topic concepts",
+  );
+  assert.ok(
+    !shallowCore.items.some((item) => item.title === "Strict mode"),
+    "shallow hub lists topics only",
+  );
+  const layout = { sections: shallow };
+  const focus = resolveSubjectHubHashFocus({
+    hashId: "core",
+    concepts: [],
+    clusterLayout: layout,
+  });
+  assert.equal(focus.kind, "cluster");
+  const filtered = filterSubjectHubClusterLayout(layout, focus);
+  assert.equal(filtered.sections?.length, 1);
+  assert.equal(filtered.sections?.[0]?.cluster.id, "core");
+});
+
 test("filterSubjectHubByHash keeps one cluster section on frontend Core hub", () => {
   const core = SUBJECTS.find(
     (subject) => subject.track === "frontend" && subject.slug === "core",
@@ -54,6 +87,7 @@ test("filterSubjectHubByHash keeps one cluster section on frontend Core hub", ()
   const concepts = loadTopicOutline(topic, "en");
   const sections = localizeSubjectClusterSections(
     "en",
+    core,
     subjectClusterCards(core),
   );
   const layout = { sections };
@@ -127,6 +161,7 @@ test("cluster focus on HTML Document omits Reference appendix rows", () => {
   assert.ok(html);
   const sections = localizeSubjectClusterSections(
     "en",
+    html,
     subjectClusterCards(html),
   );
   const layout = { sections };

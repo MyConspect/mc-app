@@ -17,6 +17,8 @@
     "check-index-shell": "tsx scripts/audit-handbook-index-shell.ts",
     "check-index-layout": "tsx scripts/audit-handbook-index-layout.ts",
     "check-interview-anchors": "tsx scripts/audit-interview-anchor-parity.ts",
+    "check-canonical-link-hash": "tsx scripts/audit-canonical-link-hash.ts",
+    "check-legacy-redirect-coverage": "tsx scripts/audit-legacy-redirect-coverage.ts",
     "reorder-concepts": "tsx scripts/reorder-concepts.ts",
     "start:e2e": "next start -p 3456",
     "dev:e2e": "next dev -p 3001",

@@ -1,4 +1,7 @@
 import { BOOKMARKS_MAX, BOOKMARKS_STORAGE_KEY } from "@/constants";
+import { handbookLogicalPathname } from "@/lib/i18n/sectionPaths";
+import { isConceptGroupSectionId } from "./conceptGroupSection";
+import { conceptPathHref, splitTopicAndConceptPath } from "./conceptPath";
 import { hashIdFrom } from "./navUtils";
 import { splitHref } from "./search";
 
@@ -69,43 +72,69 @@ function asConceptId(value: unknown): string | undefined {
   return id.length > 0 ? id : undefined;
 }
 
+/** One-time shape: stored `…/topic#concept` → path URL (no live hash redirector). */
+function migrateLegacyConceptHashInBookmark(href: string): string {
+  const { pathname, hash } = splitHref(href);
+  if (!hash || splitTopicAndConceptPath(pathname)) {
+    return href;
+  }
+  const conceptId = hashIdFrom(hash);
+  if (
+    !conceptId ||
+    isConceptGroupSectionId(conceptId) ||
+    conceptId.startsWith("gfe-")
+  ) {
+    return href;
+  }
+  return conceptPathHref(pathname, conceptId);
+}
+
 function parseBookmark(value: unknown): Bookmark | null {
   if (!value || typeof value !== "object") {
     return null;
   }
   const record = value as Record<string, unknown>;
-  const href = asHref(record.href);
+  const rawHref = asHref(record.href);
   const title = asTitle(record.title);
-  if (!href || !title) {
+  if (!rawHref || !title) {
     return null;
   }
+  const href = migrateLegacyConceptHashInBookmark(rawHref);
   const savedAt =
     typeof record.savedAt === "number" && Number.isFinite(record.savedAt)
       ? record.savedAt
       : 0;
   const conceptId = asConceptId(record.conceptId);
-  if (conceptId && !href.includes("#")) {
-    return null;
-  }
-  return { href, title, conceptId, savedAt };
+  const normalizedHref =
+    conceptId && !splitTopicAndConceptPath(href) && !href.includes("#")
+      ? conceptPathHref(href, conceptId)
+      : href;
+  return { href: normalizedHref, title, conceptId, savedAt };
 }
 
 function bookmarkKey(href: string, conceptId?: string): string {
   if (conceptId) {
-    const path = href.split("#")[0] ?? href;
-    return `${path}#${conceptId}`;
+    const split = splitTopicAndConceptPath(href);
+    if (split?.conceptSegment === conceptId) {
+      return href.split("#")[0] ?? href;
+    }
+    const { pathname } = splitHref(href);
+    return conceptPathHref(pathname, conceptId);
   }
   return href.split("#")[0] ?? href;
 }
 
 export function bookmarkHref(pathname: string, conceptId?: string): string {
   if (conceptId) {
-    return `${pathname}#${conceptId}`;
+    return conceptPathHref(pathname, conceptId);
   }
   return pathname;
 }
 
-export function bookmarkLookupKey(pathname: string, conceptId?: string): string {
+export function bookmarkLookupKey(
+  pathname: string,
+  conceptId?: string,
+): string {
   return conceptId ? bookmarkHref(pathname, conceptId) : pathname;
 }
 
@@ -120,11 +149,17 @@ export function bookmarkMatchesPage(
   href: string,
   conceptId?: string,
 ): boolean {
-  const { pathname: targetPath, hash } = splitHref(href);
-  if (pathname !== targetPath) {
+  const { hash, pathname: hrefPath } = splitHref(href);
+  const pagePath = splitHref(pathname).pathname;
+  if (handbookLogicalPathname(pagePath) !== handbookLogicalPathname(hrefPath)) {
     return false;
   }
-  const bookmarkConceptId = conceptId ?? hashIdFrom(hash);
+  const pathConcept =
+    conceptId && !hash
+      ? (splitTopicAndConceptPath(hrefPath)?.conceptSegment ?? "")
+      : "";
+  const bookmarkConceptId =
+    conceptId ?? (hash ? hashIdFrom(hash) : pathConcept);
   if (bookmarkConceptId.length > 0) {
     return activeConceptId === bookmarkConceptId;
   }
@@ -189,10 +224,15 @@ export function readBookmarks(): readonly Bookmark[] {
     }
     const items: Bookmark[] = [];
     const seen = new Set<string>();
+    let migrated = false;
     for (const entry of parsed) {
       const bookmark = parseBookmark(entry);
       if (!bookmark) {
         continue;
+      }
+      const rawHref = asHref((entry as Record<string, unknown>).href);
+      if (rawHref && rawHref !== bookmark.href) {
+        migrated = true;
       }
       const key = bookmarkKey(bookmark.href, bookmark.conceptId);
       if (seen.has(key)) {
@@ -206,6 +246,9 @@ export function readBookmarks(): readonly Bookmark[] {
     }
     items.sort((left, right) => right.savedAt - left.savedAt);
     cache = items;
+    if (migrated) {
+      writeBookmarks(items);
+    }
     return cache;
   } catch {
     cache = EMPTY_BOOKMARKS;

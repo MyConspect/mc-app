@@ -10,7 +10,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { usePathname } from "next/navigation";
-import { useHandbookContentLinks } from "@/components/nav/hooks/useHandbookContentLinks";
 import { useHandbookLocation } from "@/components/nav/hooks/useHandbookLocation";
 import {
   HighlightedText,
@@ -33,6 +32,7 @@ import {
   findConceptGroupBySectionId,
 } from "@/lib/nav/conceptGroupSection";
 import { resolveHandbookConceptId } from "@/lib/nav/resolveHandbookConcept";
+import { useTopicPathConceptId } from "@/components/topic/context/TopicNavConceptsContext";
 import { hashIdFrom } from "@/lib/nav/navUtils";
 import { resetHandbookReadingScroll } from "@/components/topic/utils/conceptScroll";
 import { CopyConceptLinkButton } from "./CopyConceptLinkButton";
@@ -109,6 +109,7 @@ export function ConceptList({
     [pathname],
   );
   const { activeConceptId, location, hash } = useHandbookLocation();
+  const pathConceptId = useTopicPathConceptId();
   const committedLocationHash =
     hashIdFrom(location.hash).length > 0 ? location.hash : hash;
   const pendingHash = useSyncExternalStore(
@@ -122,9 +123,16 @@ export function ConceptList({
       resolveHandbookConceptId(concepts, {
         pendingHash,
         locationHash: committedLocationHash,
+        pathConceptId: pathConceptId || activeConceptId,
         activeConceptId,
       }),
-    [activeConceptId, committedLocationHash, concepts, pendingHash],
+    [
+      activeConceptId,
+      committedLocationHash,
+      concepts,
+      pathConceptId,
+      pendingHash,
+    ],
   );
   const activeConcept = useMemo(
     () => concepts.find((concept) => concept.id === resolvedConceptId) ?? null,
@@ -353,18 +361,12 @@ export function ConceptList({
               locationHashId === sectionId ||
               (activeConceptId === sectionId && !resolvedConceptId);
             return (
-              <li
-                key={group.key}
-                id={sectionId}
-                className={CONCEPT_INDEX_ROW}
-              >
+              <li key={group.key} id={sectionId} className={CONCEPT_INDEX_ROW}>
                 <button
                   type="button"
                   className={conceptIndexLinkClass(sectionActive)}
                   aria-current={sectionActive ? "location" : undefined}
-                  onClick={() =>
-                    setHashOnPath(pathname, sectionId, false)
-                  }
+                  onClick={() => setHashOnPath(pathname, sectionId, false)}
                 >
                   <span
                     aria-hidden="true"
@@ -579,7 +581,6 @@ const ConceptBody = memo(function ConceptBody({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useCodeCopyButtons(ref, chrome, html);
-  useHandbookContentLinks(ref, html);
   useConceptBodyDepth(ref, conceptDepth, hasOptionalDepth, html);
 
   return (

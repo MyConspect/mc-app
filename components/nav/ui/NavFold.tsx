@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { NAV_FOLD_OPEN_MS } from "@/constants";
+import { useStackPathPins } from "../hooks/useMdUp";
 
 let reducedMotionQuery: MediaQueryList | null = null;
 
@@ -44,12 +45,15 @@ export function NavFold({
   open,
   instant = false,
   unbox = false,
+  keepMounted = false,
   children,
 }: {
   open: boolean;
   instant?: boolean;
   /** When fully open, render children without a box so nested sticky can span siblings. */
   unbox?: boolean;
+  /** Keep children mounted while collapsed — avoids unmount flash on rapid toggles. */
+  keepMounted?: boolean;
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
@@ -66,8 +70,22 @@ export function NavFold({
     setExpanded(open || skipMotion);
   }
 
-  if (!open) {
+  if (!open && !keepMounted) {
     return null;
+  }
+
+  if (!open && keepMounted) {
+    return (
+      <div
+        ref={gridRef}
+        className={`${FOLD_GRID} grid-rows-[0fr]`}
+        style={{ transitionDuration: "0ms" }}
+      >
+        <div className={FOLD_INNER} inert>
+          <div className={FOLD_BODY}>{children}</div>
+        </div>
+      </div>
+    );
   }
 
   if (unbox || skipMotion) {
@@ -99,11 +117,13 @@ export function NavChevron({
   open: boolean;
   large?: boolean;
 }) {
+  const pinStack = useStackPathPins();
   return (
     <span
       aria-hidden="true"
       style={{
-        transitionDuration: open ? `${NAV_FOLD_OPEN_MS}ms` : "0ms",
+        transitionDuration:
+          open && !pinStack ? `${NAV_FOLD_OPEN_MS}ms` : "0ms",
       }}
       className={`inline-block shrink-0 origin-center leading-none text-zinc-500 transition-transform ease-out motion-reduce:transition-none dark:text-zinc-400 ${open ? "rotate-90" : "rotate-0"} ${large ? "text-lg" : "text-base"}`}
     >

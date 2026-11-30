@@ -3,15 +3,18 @@ import test from "node:test";
 import { NAV_NEST_STEP_2 } from "../constants/sidebarLayout";
 import {
   navAncestorPathHighlightForTrack,
+  navFoldExpandFromPath,
   navHighlightOffRouteDrill,
   navPathHighlighted,
   navPathHighlightedForTrack,
   navPathPinned,
+  navPathPinnedForTrack,
   navTopicRowFocusedHighlight,
   navTrackPathChromeActive,
   navTrackChromeActive,
   navTrackPathRailActive,
   navTrackRouteActive,
+  navClusterSubjectHubMobileHighlight,
   navTrackSubjectPathHighlight,
   rowClass,
   rowClassNested,
@@ -20,6 +23,17 @@ import {
 test("navPathPinned pins leaf on mobile when on path", () => {
   assert.equal(navPathPinned(true, true, false), true);
   assert.equal(navPathPinned(true, false, false), false);
+});
+
+test("navPathPinnedForTrack blocks sticky pins off route track", () => {
+  assert.equal(
+    navPathPinnedForTrack("frontend", "backend", true, false, true),
+    false,
+  );
+  assert.equal(
+    navPathPinnedForTrack("backend", "backend", true, false, true),
+    true,
+  );
 });
 
 test("navPathHighlighted includes onPath only when stackPathPins", () => {
@@ -31,6 +45,25 @@ test("navPathHighlighted includes onPath only when stackPathPins", () => {
 test("navTrackSubjectPathHighlight includes onPath on mobile", () => {
   assert.equal(navTrackSubjectPathHighlight(false, true, false), true);
   assert.equal(navTrackSubjectPathHighlight(false, false, false), false);
+});
+
+test("navClusterSubjectHubMobileHighlight only on subject hub when fold open", () => {
+  assert.equal(
+    navClusterSubjectHubMobileHighlight(true, true, true, false),
+    true,
+  );
+  assert.equal(
+    navClusterSubjectHubMobileHighlight(true, true, true, true),
+    false,
+  );
+  assert.equal(
+    navClusterSubjectHubMobileHighlight(false, true, true, false),
+    false,
+  );
+  assert.equal(
+    navClusterSubjectHubMobileHighlight(true, false, true, false),
+    false,
+  );
 });
 
 test("navAncestorPathHighlightForTrack counts onPath on mobile for route track", () => {
@@ -99,6 +132,49 @@ test("navHighlightOffRouteDrill blocks rows under browse-only open tracks", () =
   assert.equal(navHighlightOffRouteDrill("frontend", "frontend"), false);
   assert.equal(navHighlightOffRouteDrill("computer-science", "frontend"), true);
   assert.equal(navHighlightOffRouteDrill("frontend", null), false);
+});
+
+test("navFoldExpandFromPath blocks hub and off-route path expand on desktop", () => {
+  assert.equal(
+    navFoldExpandFromPath(
+      true,
+      "backend",
+      "backend",
+      "/en/backend",
+      "/en/backend",
+    ),
+    false,
+  );
+  assert.equal(
+    navFoldExpandFromPath(
+      true,
+      "backend",
+      "frontend",
+      "/en/backend/nodejs",
+      "/en/backend",
+    ),
+    false,
+  );
+  assert.equal(
+    navFoldExpandFromPath(
+      true,
+      "backend",
+      "backend",
+      "/en/backend/nodejs",
+      "/en/backend",
+    ),
+    true,
+  );
+  assert.equal(
+    navFoldExpandFromPath(
+      false,
+      "backend",
+      "frontend",
+      "/en/backend",
+      "/en/backend",
+    ),
+    true,
+  );
 });
 
 test("navPathHighlightedForTrack suppresses off-route drill rows", () => {

@@ -20,6 +20,7 @@ import {
   topicsForCluster,
   topicsForTrack,
   trackHref,
+  multiTopicClusterIndexTopic,
   type Subject,
   type Topic,
   type TrackId,
@@ -49,7 +50,10 @@ import {
   groupNavConceptsByMarkdownGroup,
   navConceptsFromOutline,
 } from "./topicMarkdownGroups";
-import { titleTwinMarkdownGroupClusters } from "./titleTwinTopicGroupNav";
+import {
+  multiTopicClusterMarkdownNestedClusters,
+  titleTwinMarkdownGroupClusters,
+} from "./titleTwinTopicGroupNav";
 import type {
   NavCluster,
   NavConcept,
@@ -275,6 +279,31 @@ function subjectNavEntry(
         }
         const catalogTopics = topicsForCluster(subject, cluster.id);
         let nestedClusters: NavCluster[] | undefined;
+        const indexCatalogTopic =
+          clusterDefinition &&
+          multiTopicClusterIndexTopic(subject, clusterDefinition);
+        if (clusterDefinition && indexCatalogTopic && topics.length > 1) {
+          const multiTopicNested = multiTopicClusterMarkdownNestedClusters(
+            subjectPath,
+            cluster.title,
+            clusterDefinition,
+            topics,
+            indexCatalogTopic,
+            locale,
+          );
+          if (multiTopicNested.length > 0) {
+            return {
+              id: cluster.id,
+              title: cluster.title,
+              href: localizeHref(
+                locale,
+                clusterTargetHref(subject, clusterDefinition),
+              ),
+              topics: [],
+              nestedClusters: [...multiTopicNested],
+            };
+          }
+        }
         const catalogTopic = catalogTopics[0];
         const titleTwinDedicatedTopic =
           catalogTopics.length === 1 &&
@@ -294,6 +323,13 @@ function subjectNavEntry(
           const promoteMarkdownGroups =
             nested.length > 1 ||
             (nested.length === 1 && nested[0]?.title !== "Overview");
+          if (promoteMarkdownGroups && nested.length > 0) {
+            nestedClusters = [...nested];
+          }
+          const dedicatedTopicHref = localizeHref(
+            locale,
+            topicHref(catalogTopic),
+          );
           return {
             id: cluster.id,
             title: cluster.title,
@@ -301,12 +337,8 @@ function subjectNavEntry(
               locale,
               clusterTargetHref(subject, clusterDefinition),
             ),
-            topics,
-            ...(subject.flatNav &&
-            promoteMarkdownGroups &&
-            nested.length > 0
-              ? { nestedClusters: [...nested] }
-              : {}),
+            topics: nestedClusters?.length ? [] : topics,
+            ...(nestedClusters?.length ? { nestedClusters } : {}),
           };
         }
         if (
@@ -328,31 +360,16 @@ function subjectNavEntry(
             nestedClusters = [...nested];
           }
         }
-        const hubNested =
-          nestedClusters?.length && catalogTopic
-            ? [
-                {
-                  slug: catalogTopic.slug,
-                  href: `${subjectPath}#${cluster.id}`,
-                  title: cluster.title,
-                  blurb: catalogBlurb(locale, catalogTopic.blurb),
-                  concepts: navConceptsFromOutline(
-                    conceptsForConspectTopic(
-                      catalogTopic,
-                      loadTopicOutline(catalogTopic, locale),
-                    ),
-                  ),
-                  hideSidebarConcepts: true,
-                },
-              ]
-            : undefined;
+        const dedicatedHref =
+          catalogTopic &&
+          areRedundantNavTitles(cluster.title, catalogTopic.title)
+            ? localizeHref(locale, topicHref(catalogTopic))
+            : localizeHref(locale, clusterTargetHref(subject, cluster));
         return {
           id: cluster.id,
           title: cluster.title,
-          href: nestedClusters?.length
-            ? `${subjectPath}#${cluster.id}`
-            : localizeHref(locale, clusterTargetHref(subject, cluster)),
-          topics: hubNested ?? topics,
+          href: dedicatedHref,
+          topics: nestedClusters?.length ? [] : topics,
           ...(nestedClusters?.length ? { nestedClusters } : {}),
         };
       })
@@ -485,13 +502,7 @@ function interviewNavTopicsInCluster(
     const canonical = interviewNavTopicFromCatalog(trackId, topic, locale);
     return {
       ...canonical,
-      title: hoistedTopicTitle(
-        trackId,
-        subject,
-        cluster,
-        canonical,
-        locale,
-      ),
+      title: hoistedTopicTitle(trackId, subject, cluster, canonical, locale),
     };
   });
 }
@@ -508,21 +519,22 @@ function interviewQuestionClustersInList(
     if (!isQuestionCluster(cluster.id)) {
       continue;
     }
-    const isTasks =
-      cluster.id === "tasks" || cluster.id.endsWith("-tasks");
+    const isTasks = cluster.id === "tasks" || cluster.id.endsWith("-tasks");
     if (includeTasks !== isTasks) {
       continue;
     }
-    const topics = interviewNavTopicsInCluster(trackId, subject, cluster, locale);
+    const topics = interviewNavTopicsInCluster(
+      trackId,
+      subject,
+      cluster,
+      locale,
+    );
     if (topics.length === 0) {
       continue;
     }
     out.push({
       ...cluster,
-      href:
-        topics.length === 1
-          ? topics[0]!.href
-          : cluster.href,
+      href: topics.length === 1 ? topics[0]!.href : cluster.href,
       topics,
     });
   }
@@ -830,14 +842,12 @@ function interviewSubjectEntries(
       continue;
     }
     const rawSubject = entries.find(
-      (item) =>
-        item.kind === "subject" && item.subject.slug === subjectSlug,
+      (item) => item.kind === "subject" && item.subject.slug === subjectSlug,
     );
     if (rawSubject?.kind !== "subject") {
       continue;
     }
-    const base =
-      subjects.get(subjectSlug) ??
+    const base = subjects.get(subjectSlug) ??
       buildInterviewSubject(trackId, rawSubject.subject, locale) ?? {
         slug: rawSubject.subject.slug,
         href: rawSubject.subject.href,
@@ -853,12 +863,7 @@ function interviewSubjectEntries(
     subjects.set(
       subjectSlug,
       promoteInterviewClustersForSidebar(
-        mergeInterviewFlatTopicIntoSubject(
-          trackId,
-          base,
-          entry.topic,
-          locale,
-        ),
+        mergeInterviewFlatTopicIntoSubject(trackId, base, entry.topic, locale),
       ),
     );
   }

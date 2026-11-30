@@ -1,12 +1,22 @@
 import { conceptHref, splitHref } from "@/lib/nav";
-import { inferNavRootSection } from "@/lib/nav/sections";
-import { readPersistedNavRootSection } from "@/lib/nav/rootSectionPreference";
 import {
-  handbookLogicalPathname,
-  withHandbookSection,
-} from "@/lib/i18n/sectionPaths";
+  handbookHashFragmentBody,
+  parseHandbookHashFragment,
+} from "@/lib/nav/handbookHash";
+import { handbookLogicalPathname } from "@/lib/i18n/sectionPaths";
+import {
+  clearPendingNav,
+  committedLocation,
+  getPendingNav,
+  pendingPathMatches,
+  setPendingNav,
+  takePendingHashForPath as takePendingHashFromStore,
+} from "../state/handbookNavStore";
+import {
+  resolveHandbookHref,
+  resolveHandbookPathHash,
+} from "../state/handbookHrefResolve";
 import { hashIdFrom } from "@/lib/nav/navUtils";
-import { setBookmarkNavMode } from "./bookmarkNavMode";
 import { clearConceptNavForPath, recordConceptNav } from "./conceptNavBack";
 
 let suppressConceptNavRecord = false;
@@ -67,60 +77,26 @@ export function dispatchHashChange(scroll?: boolean) {
   window.dispatchEvent(new CustomEvent("hashchange", { detail: { scroll } }));
 }
 
-type PendingPathHash = {
+/** Optimistic handbook route queued before Next.js commits (see `queueHandbookNavigate`). */
+export type PendingNav = {
   readonly pathname: string;
   readonly hash: string;
 };
 
-let pendingPathHash: PendingPathHash | null = null;
-const pendingPathListeners = new Set<() => void>();
-
-function notifyPendingPathListeners() {
-  for (const listener of pendingPathListeners) {
-    listener();
-  }
-}
-
-export function clearPendingPathHash() {
-  if (!pendingPathHash) {
-    return;
-  }
-  pendingPathHash = null;
-  notifyPendingPathListeners();
-}
-
-export function subscribePendingPath(onStoreChange: () => void) {
-  pendingPathListeners.add(onStoreChange);
-  return () => pendingPathListeners.delete(onStoreChange);
-}
-
-export function getPendingPathname() {
-  return pendingPathHash?.pathname ?? "";
-}
-
-export function getServerPendingPathname() {
-  return "";
-}
-
-export function getPendingHash() {
-  return pendingPathHash?.hash ?? "";
-}
-
-export function getServerPendingHash() {
-  return "";
-}
+export {
+  clearPendingNav as clearPendingPathHash,
+  getPendingHash,
+  getPendingPathname,
+  getServerPendingHash,
+  getServerPendingPathname,
+  subscribePendingNav as subscribePendingPath,
+} from "../state/handbookNavStore";
 
 export function handbookLocation(
   pathname: string,
   hash: string,
 ): { readonly pathname: string; readonly hash: string } {
-  if (pendingPathHash) {
-    return {
-      pathname: pendingPathHash.pathname,
-      hash: pendingPathHash.hash,
-    };
-  }
-  return { pathname, hash };
+  return committedLocation(pathname, hash);
 }
 
 export function applySameDocumentHref(
@@ -129,12 +105,16 @@ export function applySameDocumentHref(
   currentPath: string,
 ): boolean {
   const currentHash = window.location.hash;
-  if (nextPath === currentPath && nextHash === currentHash) {
-    clearPendingPathHash();
+  const nextLogical = handbookLogicalPathname(nextPath);
+  const currentLogical = handbookLogicalPathname(
+    splitHref(currentPath).pathname || currentPath,
+  );
+  if (nextLogical === currentLogical && nextHash === currentHash) {
+    clearPendingNav();
     dispatchHashChange();
     return true;
   }
-  if (nextPath === currentPath) {
+  if (nextLogical === currentLogical) {
     maybeRecordConceptNav(
       nextPath,
       hashIdFrom(currentHash),
@@ -145,78 +125,15 @@ export function applySameDocumentHref(
       "",
       `${nextPath}${nextHash}`,
     );
-    clearPendingPathHash();
+    clearPendingNav();
     dispatchHashChange();
     return true;
   }
   return false;
 }
 
-export function queueHandbookHref(
-  href: string,
-  currentPath?: string,
-): void {
-  const base =
-    currentPath ??
-    (typeof window !== "undefined" ? window.location.pathname : "");
-  const resolved = base ? handbookHref(href, base) : href;
-  const { pathname, hash } = splitHref(resolved);
-  if (
-    pendingPathHash?.pathname === pathname &&
-    hash === "" &&
-    pendingPathHash.hash !== ""
-  ) {
-    return;
-  }
-  pendingPathHash = { pathname, hash };
-  notifyPendingPathListeners();
-}
-
-function sectionForHandbookNav(currentPath: string) {
-  return (
-    readPersistedNavRootSection() ?? inferNavRootSection(currentPath)
-  );
-}
-
-function handbookHref(href: string, currentPath: string): string {
-  return withHandbookSection(href, sectionForHandbookNav(currentPath));
-}
-
-function pendingPathMatches(pathA: string, pathB: string): boolean {
-  return handbookLogicalPathname(pathA) === handbookLogicalPathname(pathB);
-}
-
-export function followHandbookHref(
-  href: string,
-  currentPath: string,
-  push: (pathname: string) => void,
-  options?: { bookmarkNav?: boolean },
-): void {
-  if (!options?.bookmarkNav) {
-    setBookmarkNavMode(false);
-  }
-  const resolved = handbookHref(href, currentPath);
-  const { pathname, hash } = splitHref(resolved);
-  if (applySameDocumentHref(pathname, hash, currentPath)) {
-    return;
-  }
-  queueHandbookHref(href);
-  push(pathname);
-}
-
 export function takePendingHashForPath(pathname: string): string | null {
-  if (!pendingPathHash) {
-    return null;
-  }
-  if (!pendingPathMatches(pendingPathHash.pathname, pathname)) {
-    pendingPathHash = null;
-    notifyPendingPathListeners();
-    return null;
-  }
-  const { hash } = pendingPathHash;
-  pendingPathHash = null;
-  notifyPendingPathListeners();
-  return hash;
+  return takePendingHashFromStore(pathname);
 }
 
 export function setHashOnPath(pathname: string, id: string, scroll = true) {
@@ -230,15 +147,17 @@ export function setHashOnPath(pathname: string, id: string, scroll = true) {
     window.history.replaceState(window.history.state, "", url);
   }
   if (typeof document !== "undefined") {
-    document.documentElement.dataset.conceptHash = id;
+    const { conceptId } = parseHandbookHashFragment(id);
+    document.documentElement.dataset.conceptHash = conceptId || id;
   }
   dispatchHashChange(scroll);
+  const pending = getPendingNav();
   const pendingAligned =
-    pendingPathHash !== null &&
-    pendingPathMatches(pendingPathHash.pathname, pathname) &&
-    pendingPathHash.hash === next;
+    pending !== null &&
+    pendingPathMatches(pending.pathname, pathname) &&
+    pending.hash === next;
   if (!pendingAligned) {
-    clearPendingPathHash();
+    clearPendingNav();
   }
 }
 
@@ -268,12 +187,15 @@ export function applySameTopicConceptHash(
   conceptId: string,
   committedPathname: string,
   scroll = true,
+  sectionId = "",
 ): void {
   markConceptNavFromChrome();
-  const targetHref = conceptHref(topicHref, conceptId);
-  queueHandbookHref(targetHref, committedPathname);
+  const targetHref = conceptHref(topicHref, conceptId, sectionId);
+  const { pathname: pendingPath, hash: pendingHashPart } =
+    resolveHandbookPathHash(targetHref, committedPathname);
+  setPendingNav(pendingPath, pendingHashPart);
   const { pathname: canonicalPath } = splitHref(
-    handbookHref(targetHref, committedPathname),
+    resolveHandbookHref(targetHref, committedPathname),
   );
   let pathForHash = canonicalPath;
   if (typeof window !== "undefined") {
@@ -281,10 +203,11 @@ export function applySameTopicConceptHash(
       pathForHash = window.location.pathname;
     }
   }
+  const fragmentBody = handbookHashFragmentBody(sectionId, conceptId);
   if (typeof document !== "undefined") {
     document.documentElement.dataset.conceptHash = conceptId;
   }
-  setHashOnPath(pathForHash, conceptId, scroll);
+  setHashOnPath(pathForHash, fragmentBody, scroll);
 }
 
 export function setHashIfChanged(id: string, scroll = true) {
@@ -307,7 +230,7 @@ export function clearConceptHash(scroll = false) {
     window.history.replaceState(window.history.state, "", next);
   }
   clearConceptNavForPath(window.location.pathname);
-  clearPendingPathHash();
+  clearPendingNav();
   dispatchHashChange(scroll);
 }
 

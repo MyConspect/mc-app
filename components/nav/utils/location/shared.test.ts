@@ -1,74 +1,80 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { conceptGroupSectionDomId } from "@/lib/nav/conceptGroupSection";
-import { clusterTrailCrumbs, subjectHubClusterCrumbs } from "./shared";
+import { test } from "node:test";
+import type { NavCluster } from "@/lib/nav";
+import {
+  clusterActiveConceptTopicHref,
+  clusterHasActiveConcept,
+  clusterHasActiveConceptOnPath,
+} from "./shared";
 
-test("clusterTrailCrumbs keeps intro concept-group sections in the trail", () => {
-  const id = conceptGroupSectionDomId("Work Principles");
-  const crumbs = clusterTrailCrumbs({
-    id,
-    title: "Work Principles",
-    href: `/en/frontend/core#${id}`,
-    topics: [
-      {
-        slug: "browser-core",
-        href: "/en/frontend/core",
-        title: "Work Principles",
-        blurb: "",
-        concepts: [],
-      },
-    ],
-  });
-  assert.equal(crumbs.length, 1);
-  assert.equal(crumbs[0]?.label, "Work Principles");
-});
-
-test("subjectHubClusterCrumbs adds title-twin cluster on subject hub hash", () => {
-  const subjectHref = "/en/frontend/css";
-  const crumbs = subjectHubClusterCrumbs(
+const sqlLikeCluster: NavCluster = {
+  id: "sql",
+  title: "SQL",
+  href: "/en/databases/sql",
+  topics: [],
+  nestedClusters: [
     {
-      id: "layout",
-      title: "Layout",
-      href: "/en/frontend/css-layout",
+      id: "concept-group-intro",
+      title: "Intro",
+      href: "/en/databases/sql#concept-group-intro",
       topics: [
         {
-          slug: "css-layout",
-          href: "/en/frontend/css-layout",
-          title: "Layout",
+          slug: "database-sql",
+          href: "/en/databases/sql",
+          title: "Intro",
           blurb: "",
-          concepts: [],
+          concepts: [{ id: "acid", title: "ACID" }],
         },
       ],
     },
-    { href: subjectHref },
-    subjectHref,
-  );
-  assert.equal(crumbs.length, 1);
-  assert.equal(crumbs[0]?.label, "Layout");
-  assert.equal(crumbs[0]?.href, `${subjectHref}#layout`);
+  ],
+};
+
+test("clusterHasActiveConcept matches duplicate ids anywhere in tree", () => {
+  assert.equal(clusterHasActiveConcept(sqlLikeCluster, "acid"), true);
 });
 
-test("subjectHubClusterCrumbs resolves title-twin cluster on prefixed subject hub", () => {
-  const subjectHref = "/en/frontend/javascript";
-  const crumbs = subjectHubClusterCrumbs(
-    {
-      id: "browser",
-      title: "Browser",
-      href: "/en/frontend/javascript#browser",
-      topics: [
-        {
-          slug: "js-browser",
-          href: "/en/frontend/javascript#browser",
-          title: "Browser",
-          blurb: "",
-          concepts: [],
-        },
-      ],
-    },
-    { href: subjectHref },
-    "/en/conspect/frontend/javascript",
+test("clusterHasActiveConceptOnPath scopes to current topic URL", () => {
+  assert.equal(
+    clusterHasActiveConceptOnPath(
+      sqlLikeCluster,
+      "acid",
+      "/en/conspect/databases/core",
+    ),
+    false,
   );
-  assert.equal(crumbs.length, 1);
-  assert.equal(crumbs[0]?.label, "Browser");
-  assert.equal(crumbs[0]?.href, `${subjectHref}#browser`);
+  assert.equal(
+    clusterHasActiveConceptOnPath(
+      sqlLikeCluster,
+      "acid",
+      "/en/conspect/databases/sql",
+    ),
+    true,
+  );
+  assert.equal(
+    clusterHasActiveConceptOnPath(
+      sqlLikeCluster,
+      "acid",
+      "/en/conspect/databases/sql/acid",
+    ),
+    true,
+  );
+});
+
+test("clusterActiveConceptTopicHref resolves owning topic", () => {
+  assert.equal(
+    clusterActiveConceptTopicHref(sqlLikeCluster, "acid"),
+    "/en/databases/sql",
+  );
+});
+
+test("cap-theorem on system-design core does not match databases sql tree", () => {
+  assert.equal(
+    clusterHasActiveConceptOnPath(
+      sqlLikeCluster,
+      "cap-theorem",
+      "/en/conspect/computer-science/system-design/core",
+    ),
+    false,
+  );
 });

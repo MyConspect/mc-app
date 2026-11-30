@@ -8,6 +8,24 @@ import { hashIdFrom } from "@/lib/nav/navUtils";
 import { getPendingHash } from "../utils/hash";
 import type { NavLocation } from "../utils/location";
 
+export {
+  navAncestorPathHighlightForTrack,
+  navFoldExpandFromPath,
+  navHighlightOffRouteDrill,
+  navPathHighlighted,
+  navPathHighlightedForTrack,
+  navPathPinned,
+  navPathPinnedForTrack,
+  navTopicRowFocusedHighlight,
+  navTrackChromeActive,
+  navTrackPathChromeActive,
+  navTrackPathRailActive,
+  navTrackRouteActive,
+  navClusterSubjectHubMobileHighlight,
+  navTrackSubjectPathHighlight,
+  navTrackSubjectPathHighlightForTrack,
+} from "../policy/sidebarRowPolicy";
+
 export type SearchHit = {
   pathname: string;
   hash: string;
@@ -16,7 +34,10 @@ export type SearchHit = {
 export type SidebarChromeValue = {
   query: string;
   mode: SearchMode;
+  /** Highlight / pending pathname for search hits and active pills. */
   pathname: string;
+  /** Committed router pathname — hash clears and fold logic. */
+  committedPathname: string;
   searching: boolean;
   first: SearchHit | null;
   goToPath: (path: string) => void;
@@ -35,148 +56,6 @@ export type SidebarHighlightValue = {
   /** Bumps when folds, path, or hash change — keeps memoized rows in sync on mobile. */
   syncRevision: string;
 };
-
-/** Rows under another open track must not inherit path yellow (browse-only drill). */
-export function navHighlightOffRouteDrill(
-  trackId: TrackId,
-  routeTrackId: TrackId | null,
-): boolean {
-  return routeTrackId !== null && routeTrackId !== trackId;
-}
-
-export function navPathHighlightedForTrack(
-  trackId: TrackId,
-  routeTrackId: TrackId | null,
-  highlighted: boolean,
-  onPath: boolean,
-  stackPathPins: boolean,
-): boolean {
-  if (navHighlightOffRouteDrill(trackId, routeTrackId)) {
-    return false;
-  }
-  return navPathHighlighted(highlighted, onPath, stackPathPins);
-}
-
-export function navTrackSubjectPathHighlightForTrack(
-  trackId: TrackId,
-  routeTrackId: TrackId | null,
-  highlighted: boolean,
-  onPath: boolean,
-  stackPathPins: boolean,
-): boolean {
-  if (navHighlightOffRouteDrill(trackId, routeTrackId)) {
-    return false;
-  }
-  return navTrackSubjectPathHighlight(highlighted, onPath, stackPathPins);
-}
-
-/** Interview topic + section group + catalog section — mobile counts `onPath` like subject. */
-export function navAncestorPathHighlightForTrack(
-  trackId: TrackId,
-  routeTrackId: TrackId | null,
-  highlighted: boolean,
-  onPath: boolean,
-  stackPathPins: boolean,
-): boolean {
-  return navTrackSubjectPathHighlightForTrack(
-    trackId,
-    routeTrackId,
-    highlighted,
-    onPath,
-    stackPathPins,
-  );
-}
-
-/** Pin this row in the sticky path stack (ancestors only on desktop). */
-export function navPathPinned(
-  onPath: boolean,
-  pinLeaf: boolean,
-  stackPathPins: boolean,
-): boolean {
-  if (!onPath) {
-    return false;
-  }
-  return stackPathPins || pinLeaf;
-}
-
-/** Nested rows (cluster, topic fold, section, concept group): full pill when focused; path ancestors only on desktop stack. */
-export function navPathHighlighted(
-  highlighted: boolean,
-  onPath: boolean,
-  stackPathPins: boolean,
-): boolean {
-  return highlighted || (onPath && stackPathPins);
-}
-
-/** Topic/topic-fold row: fold drill counts as focused; URL `active` always counts. */
-export function navTopicRowFocusedHighlight(
-  isHit: boolean,
-  pageActive: boolean,
-  topicDrillOpen: boolean,
-): boolean {
-  return isHit || pageActive || topicDrillOpen;
-}
-
-/** Track + subject rows: show on-path highlight on mobile too (parent of open leaf). */
-export function navTrackSubjectPathHighlight(
-  highlighted: boolean,
-  onPath: boolean,
-  _stackPathPins: boolean,
-): boolean {
-  void _stackPathPins;
-  return highlighted || onPath;
-}
-
-/** Track matches the route (or section-home drill on the opened track). */
-export function navTrackRouteActive(
-  routeTrackId: string | null,
-  groupId: string,
-  trackFocusedOnSectionHome: boolean,
-): boolean {
-  return groupId === routeTrackId || trackFocusedOnSectionHome;
-}
-
-/** Yellow track header + child rail (layer A — not nested row pills). */
-export function navTrackChromeActive(
-  groupId: TrackId,
-  routeTrackId: TrackId | null,
-  focusedOpenTrackId: TrackId | null,
-  trackFocusedOnSectionHome: boolean,
-): boolean {
-  if (trackFocusedOnSectionHome && groupId === focusedOpenTrackId) {
-    return true;
-  }
-  if (focusedOpenTrackId === groupId) {
-    return true;
-  }
-  if (
-    routeTrackId === groupId &&
-    (focusedOpenTrackId === null || focusedOpenTrackId === routeTrackId)
-  ) {
-    return true;
-  }
-  return false;
-}
-
-/** Yellow child-list rail only when the route track's fold is open. */
-export function navTrackPathRailActive(
-  trackOpen: boolean,
-  routeTrack: boolean,
-): boolean {
-  return trackOpen && routeTrack;
-}
-
-/** @deprecated Use navTrackRouteActive + navTrackPathRailActive */
-export function navTrackPathChromeActive(
-  trackOpen: boolean,
-  onThisTrack: boolean,
-  trackFocusedOnSectionHome: boolean,
-): boolean {
-  return navTrackPathRailActive(
-    trackOpen,
-    onThisTrack || trackFocusedOnSectionHome,
-  );
-}
 
 export type SidebarBookmarksValue = {
   isBookmarked: (pathname: string, conceptId?: string) => boolean;
@@ -200,6 +79,11 @@ export type SidebarActiveValue = {
 export type SidebarTrackOpenValue = {
   toggleTrackId: (sectionId: NavRootSectionId, trackId: TrackId) => void;
   ensureTrackOpen: (sectionId: NavRootSectionId, trackId: TrackId) => void;
+  switchTrackForNav: (
+    sectionId: NavRootSectionId,
+    trackId: TrackId,
+    location: NavLocation,
+  ) => void;
   isTrackOpen: (sectionId: NavRootSectionId, trackId: TrackId) => boolean;
 };
 
@@ -309,7 +193,9 @@ export function useSidebarFoldScope(): NavRootSectionId {
 
 export function useScopedSidebarFold() {
   const sectionId = useSidebarFoldScope();
-  const { getTrackFold, patchTrackFold } = useSidebarFold();
+  const { getTrackFold, patchTrackFold, syncRevision } = useSidebarFold();
+  /** Must read syncRevision so memoized rows re-render on fold key changes. */
+  void syncRevision;
   return {
     sectionId,
     fold: (trackId: TrackId) => getTrackFold(sectionId, trackId),
@@ -329,15 +215,18 @@ function useSidebarTrackOpen() {
 /** Stable per-scope track open/toggle handlers for memoized track rows. */
 export function useScopedTrackOpen() {
   const sectionId = useSidebarFoldScope();
-  const { toggleTrackId, ensureTrackOpen, isTrackOpen } = useSidebarTrackOpen();
+  const { toggleTrackId, ensureTrackOpen, switchTrackForNav, isTrackOpen } =
+    useSidebarTrackOpen();
   return useMemo(
     () => ({
       toggleTrackId: (trackId: TrackId) => toggleTrackId(sectionId, trackId),
       ensureTrackOpen: (trackId: TrackId) =>
         ensureTrackOpen(sectionId, trackId),
+      switchTrackForNav: (trackId: TrackId, location: NavLocation) =>
+        switchTrackForNav(sectionId, trackId, location),
       isTrackOpen: (trackId: TrackId) => isTrackOpen(sectionId, trackId),
     }),
-    [sectionId, toggleTrackId, ensureTrackOpen, isTrackOpen],
+    [sectionId, toggleTrackId, ensureTrackOpen, switchTrackForNav, isTrackOpen],
   );
 }
 

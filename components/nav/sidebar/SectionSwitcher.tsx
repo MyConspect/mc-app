@@ -12,7 +12,7 @@ import {
 import { persistNavRootSection } from "@/lib/nav/rootSectionPreference";
 import { useHandbookLocation } from "../hooks/useHandbookLocation";
 import { dispatchSidebarCollapseTracks } from "../hooks/useSidebarOpen";
-import { queueHandbookHref } from "../utils/hash";
+import { navigateHandbook } from "../navigateHandbook";
 
 export function SectionSwitcher({
   sections,
@@ -44,12 +44,13 @@ export function SectionSwitcher({
     persistNavRootSection(sectionId);
     setOptimisticSection({ section: sectionId, fromPath: pathname });
     const href = sectionSwitchHref(sections, pathForSection, sectionId);
-    queueHandbookHref(href, pathname);
     if (href === pathname || href === pathForSection) {
       router.refresh();
       return;
     }
-    router.push(href, { scroll: false });
+    navigateHandbook(href, pathname, (path) =>
+      router.push(path, { scroll: false }),
+    );
   };
 
   return (

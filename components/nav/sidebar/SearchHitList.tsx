@@ -22,7 +22,8 @@ export const SearchHitList = memo(function SearchHitList({
   hits: readonly SearchSidebarHit[];
   remaining?: number;
 }) {
-  const { query, pathname, first, goToPath, onNavigate } = useSidebarChrome();
+  const { query, pathname, committedPathname, first, goToPath, onNavigate } =
+    useSidebarChrome();
 
   if (hits.length === 0) {
     return null;
@@ -56,7 +57,7 @@ export const SearchHitList = memo(function SearchHitList({
                 navigateHandbookConcept({
                   topicHref: hit.topicHref || leaf.topicHref,
                   conceptId: hit.concept.id,
-                  committedPathname: pathname,
+                  committedPathname,
                   href: hit.href,
                   goToPath,
                   onNavigate,

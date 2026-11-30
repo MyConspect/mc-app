@@ -1,13 +1,22 @@
-import { conceptHref, splitHref } from "@/lib/nav";
+import {
+  conceptHref,
+  conceptPathHref,
+  splitHref,
+  splitTopicAndConceptPath,
+} from "@/lib/nav";
+import { localeFromPathname, withLocale } from "@/lib/i18n/paths";
+import { parseHandbookHashFragment } from "@/lib/nav/handbookHash";
 import { hashIdFrom } from "@/lib/nav/navUtils";
 import { closeNavWhenLeafConcept } from "../context/sidebarContext";
 import { isActiveHref } from "./location/active";
-import { applySameTopicConceptHash, followHandbookHref } from "./hash";
+import { navigateHandbook } from "../navigateHandbook";
 
 export type NavigateHandbookConceptInput = {
   /** Catalog topic href (logical, may omit section segment). */
   topicHref: string;
   conceptId: string;
+  /** Markdown `##` group dom id when the concept sits under a section row. */
+  sectionId?: string;
   committedPathname: string;
   goToPath: (pathname: string) => void;
   onNavigate?: () => void;
@@ -27,21 +36,27 @@ export function navigateHandbookConcept(
   const {
     topicHref,
     conceptId,
+    sectionId = "",
     committedPathname,
     goToPath,
     onNavigate,
     scroll = true,
     followOptions,
   } = input;
-  const href = input.href ?? conceptHref(topicHref, conceptId);
+  const href = input.href ?? conceptHref(topicHref, conceptId, sectionId);
 
   if (isActiveHref(committedPathname, topicHref)) {
-    applySameTopicConceptHash(topicHref, conceptId, committedPathname, scroll);
+    const split = splitTopicAndConceptPath(committedPathname);
+    const locale = localeFromPathname(committedPathname);
+    const topicBase = split ? withLocale(locale, split.topicPath) : topicHref;
+    const target =
+      sectionId.length > 0 ? href : conceptPathHref(topicBase, conceptId);
+    navigateHandbook(target, committedPathname, goToPath, followOptions);
     closeNavWhenLeafConcept(conceptId, onNavigate);
     return;
   }
 
-  followHandbookHref(href, committedPathname, goToPath, followOptions);
+  navigateHandbook(href, committedPathname, goToPath, followOptions);
   closeNavWhenLeafConcept(conceptId, onNavigate);
 }
 
@@ -51,5 +66,6 @@ export function parseConceptLeafHref(href: string): {
   conceptId: string;
 } {
   const { pathname, hash } = splitHref(href);
-  return { topicHref: pathname, conceptId: hashIdFrom(hash) };
+  const { conceptId } = parseHandbookHashFragment(hashIdFrom(hash));
+  return { topicHref: pathname, conceptId };
 }

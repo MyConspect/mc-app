@@ -15,7 +15,7 @@ import {
 } from "@/lib/nav/bookmarks";
 import type { ChromeCopy } from "@/lib/nav";
 import { hashIdFrom } from "@/lib/nav/navUtils";
-import { followHandbookHref, queueHandbookHref } from "../utils/hash";
+import { navigateHandbook, queueHandbookNavigate } from "../navigateHandbook";
 import {
   navigateHandbookConcept,
   parseConceptLeafHref,
@@ -146,8 +146,8 @@ export function BookmarksPanel({
                           });
                           return;
                         }
-                        queueHandbookHref(bookmark.href);
-                        followHandbookHref(
+                        queueHandbookNavigate(bookmark.href);
+                        navigateHandbook(
                           bookmark.href,
                           pathname,
                           (path) => {

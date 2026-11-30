@@ -42,6 +42,24 @@ function enHasCatalogMarkdown(): boolean {
     .some((name) => name.endsWith(".md") && name !== "0_me.md");
 }
 
+/** Turbopack rejects `resources/` symlinks that escape the app root (local mc-content link). */
+function dropResourcesSymlinkWhenUsingExternalNotes(): void {
+  if (!process.env.MYCONSPECT_NOTES_ROOT?.trim()) {
+    return;
+  }
+  try {
+    const stat = fs.lstatSync(DEFAULT_RESOURCES_DIR);
+    if (stat.isSymbolicLink()) {
+      fs.unlinkSync(DEFAULT_RESOURCES_DIR);
+      console.log(
+        "ensure-resources: removed resources/ symlink (use MYCONSPECT_NOTES_ROOT for Turbopack)",
+      );
+    }
+  } catch {
+    // no resources entry
+  }
+}
+
 function parseGithubRepo(url: string): { owner: string; repo: string } | null {
   if (url.startsWith("git@github.com:")) {
     const slug = url.slice("git@github.com:".length).replace(/\.git$/, "");
@@ -187,6 +205,7 @@ function main(): void {
   }
 
   if (enHasCatalogMarkdown()) {
+    dropResourcesSymlinkWhenUsingExternalNotes();
     const root = resourcesRoot();
     const viaEnv = Boolean(process.env.MYCONSPECT_NOTES_ROOT?.trim());
     console.log(

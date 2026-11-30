@@ -1,4 +1,8 @@
+import { isActiveHref } from "@/components/nav/utils/location/active";
 import { isConceptGroupSectionId } from "./conceptGroupSection";
+import type { NavCluster } from "./types";
+import { navTopicTreeContainsHref } from "./topicTree";
+import { multiTopicClusterDrillHref } from "./titleTwinClusterNavigate";
 
 /**
  * Subject-hub cluster rows (catalog clusters, not `#concept-group-*` leaves).
@@ -9,9 +13,7 @@ export function clusterFoldOpenForClusterRow(
   foldKey: string,
   clusterDomId: string,
 ): boolean {
-  return (
-    openClusterKey === foldKey && !isConceptGroupSectionId(clusterDomId)
-  );
+  return openClusterKey === foldKey && !isConceptGroupSectionId(clusterDomId);
 }
 
 export type SidebarClusterFoldClick = {
@@ -96,6 +98,35 @@ export function topicPageClusterFoldClick(
   };
 }
 
+/**
+ * Markdown `##` group on a topic URL — sync main hash even when the sidebar
+ * fold is already open from a parent cluster.
+ */
+export function topicPageConceptGroupClick(
+  openClusterKey: string | null,
+  foldKey: string,
+  hashFragment: string,
+  sameHash: boolean,
+  groupHashActive: boolean,
+  foldVisuallyOpen?: boolean,
+): SidebarClusterFoldClick {
+  if (!groupHashActive && !sameHash) {
+    return {
+      clusterKey: foldKey,
+      closing: false,
+      replaceHashWith: hashFragment,
+    };
+  }
+  return topicPageClusterFoldClick(
+    openClusterKey,
+    foldKey,
+    hashFragment,
+    sameHash,
+    groupHashActive,
+    foldVisuallyOpen,
+  );
+}
+
 /** Leaf cluster row when navigation would leave the current subject context. */
 export function offHubClusterFoldCollapse(
   openClusterKey: string | null,
@@ -117,6 +148,64 @@ export function topicConceptFoldClick(
   };
 }
 
+/** Catalog cluster row behaves like “on topic page” (fold toggle), not hub navigation. */
+export function clusterRowOnCatalogTopicPage(
+  cluster: NavCluster,
+  navCommittedPath: string,
+  clusterTargetPath: string,
+): boolean {
+  if (isConceptGroupSectionId(cluster.id)) {
+    return false;
+  }
+  if (isActiveHref(navCommittedPath, clusterTargetPath)) {
+    return true;
+  }
+  if (cluster.topics.length > 1) {
+    return isActiveHref(navCommittedPath, multiTopicClusterDrillHref(cluster));
+  }
+  return cluster.topics.some((topic) =>
+    navTopicTreeContainsHref(topic, navCommittedPath),
+  );
+}
+
+/**
+ * Hub cluster hashes (`#nosql`) apply on the subject path only — not on dedicated
+ * topic URLs such as `/databases/nosql`.
+ */
+export function sidebarClusterFoldHashOnClick(
+  navCommittedPath: string,
+  subjectPath: string,
+  replaceHashWith: string | null,
+): string | null {
+  if (replaceHashWith === null) {
+    return null;
+  }
+  if (isActiveHref(navCommittedPath, subjectPath)) {
+    return replaceHashWith;
+  }
+  if (replaceHashWith === "") {
+    return "";
+  }
+  return null;
+}
+
+/** Topic URL matches cluster row — expand children only when fold state is set. */
+export function topicPageClusterFoldExpanded(
+  topicPathOpensCluster: boolean,
+  clusterFoldOpen: boolean,
+  nestedClusterFoldOpen: boolean,
+): boolean {
+  return topicPathOpensCluster && (clusterFoldOpen || nestedClusterFoldOpen);
+}
+
+/** Persisted sidebar fold keys — used for catalog cluster row chevron toggles. */
+export function persistedClusterFoldOpen(
+  clusterFoldOpen: boolean,
+  nestedClusterFoldOpen: boolean,
+): boolean {
+  return clusterFoldOpen || nestedClusterFoldOpen;
+}
+
 /** Persisted + hash cluster toggle — omit path-derived “looks open” (e.g. `topicMatchesPath`). */
 export function clusterRowToggleOpen(
   openClusterKey: string | null,
@@ -134,7 +223,7 @@ export function clusterRowToggleOpen(
     return true;
   }
   if (isConceptGroupSectionId(clusterDomId)) {
-    return active;
+    return active || hubConceptActive;
   }
   return active || hubConceptActive || nestedClusterFoldOpen;
 }

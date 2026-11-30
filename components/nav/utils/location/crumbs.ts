@@ -4,8 +4,12 @@ import {
   getTopic,
   getTrack,
   isTrackId,
+  multiTopicClusterIndexTopic,
   subjectHref,
+  subjectGroupedOnTrackHub,
   topicHref,
+  isCollapsedGroupedTopic,
+  topicFromConspectSegments,
   trackHref,
   type Topic,
 } from "@/lib/catalog";
@@ -36,11 +40,14 @@ import { navGroupsForPath } from "@/lib/nav/sections";
 import { findNavClusterInSubject } from "@/lib/nav/findNavCluster";
 import { navSubjectClusters } from "@/lib/nav/subjectClusters";
 import { navTopicTrailAtPath } from "@/lib/nav/topicTree";
+import { parseHandbookHashFragment } from "@/lib/nav/handbookHash";
 import { areRedundantNavTitles, hashIdFrom } from "@/lib/nav/navUtils";
 import {
+  conceptGroupDisplayLabel,
   conceptGroupSectionDomId,
   isConceptGroupSectionId,
 } from "@/lib/nav/conceptGroupSection";
+import { splitTopicAndConceptPath } from "@/lib/nav/conceptPath";
 import {
   homeHref,
   localeFromPathname,
@@ -53,105 +60,25 @@ import {
 import { isActiveHref, isActiveTrack } from "./active";
 import {
   clusterForConceptInSubject,
-  clusterTrailCrumbs,
+  clusterForConceptOnPathInSubject,
+  clusterNavTopicRoots,
   conceptById,
+  navMultiTopicClusterIndexOnPath,
   omitTopicCrumbForSubjectAlias,
   subjectHubClusterCrumbs,
 } from "./shared";
-
-function clusterNavTopicRoots(
-  cluster: NavCluster,
-): readonly NavTopic[] {
-  return [
-    ...cluster.topics,
-    ...(cluster.nestedClusters?.flatMap((nested) => nested.topics) ?? []),
-  ];
-}
-
-function findNavTopicBySlug(
-  groups: readonly NavGroup[],
-  slug: string,
-): NavTopic | undefined {
-  for (const group of groups) {
-    for (const entry of group.entries) {
-      if (entry.kind !== "subject") {
-        continue;
-      }
-      for (const cluster of navSubjectClusters(entry.subject)) {
-        for (const root of clusterNavTopicRoots(cluster)) {
-          const visit = (topic: NavTopic): NavTopic | undefined => {
-            if (topic.slug === slug) {
-              return topic;
-            }
-            for (const nested of topic.nestedTopics ?? []) {
-              const hit = visit(nested);
-              if (hit) {
-                return hit;
-              }
-            }
-            return undefined;
-          };
-          const hit = visit(root);
-          if (hit) {
-            return hit;
-          }
-        }
-      }
-    }
-  }
-  return undefined;
-}
-
-function findNavTopicOnPath(
-  groups: readonly NavGroup[],
-  pathname: string,
-): NavTopic | undefined {
-  for (const group of groups) {
-    for (const entry of group.entries) {
-      if (entry.kind !== "subject") {
-        continue;
-      }
-      for (const cluster of navSubjectClusters(entry.subject)) {
-        for (const root of clusterNavTopicRoots(cluster)) {
-          const visitExact = (topic: NavTopic): NavTopic | undefined => {
-            if (isActiveHref(pathname, topic.href)) {
-              return topic;
-            }
-            for (const nested of topic.nestedTopics ?? []) {
-              const hit = visitExact(nested);
-              if (hit) {
-                return hit;
-              }
-            }
-            return undefined;
-          };
-          const exact = visitExact(root);
-          if (exact) {
-            return exact;
-          }
-        }
-        for (const root of clusterNavTopicRoots(cluster)) {
-          const trail = navTopicTrailAtPath(root, pathname);
-          if (trail?.length) {
-            return trail[trail.length - 1];
-          }
-        }
-      }
-    }
-  }
-  return undefined;
-}
+import { clusterTrailCrumbHrefs, crumbHrefForPathname } from "./href";
+import { findNavTopicBySlug, findNavTopicOnPath } from "./navTopicLookup";
 
 function catalogTopicFromPathname(pathname: string): Topic | undefined {
   const { path } = stripLocalePrefix(pathname);
   const { rest: logicalPath } = peelSectionPrefix(path);
   const segments = logicalPath.slice(1).split("/").filter(Boolean);
   const trackSlug = segments[0];
-  const topicSlug = segments[1];
-  if (!trackSlug || !topicSlug || !isTrackId(trackSlug)) {
+  if (!trackSlug || !isTrackId(trackSlug) || segments.length < 2) {
     return undefined;
   }
-  return getTopic(trackSlug, topicSlug);
+  return topicFromConspectSegments(trackSlug, segments.slice(1));
 }
 
 function catalogGroupedTopicCrumbs(
@@ -180,11 +107,34 @@ function catalogGroupedTopicCrumbs(
   );
   const navTopic =
     findNavTopicBySlug(navGroups, topic.slug) ??
+    findNavTopicOnPath(navGroups, pathname) ??
     navSubjectClusters(subject)
-      .flatMap((cluster) => cluster.topics)
+      .flatMap((cluster) => clusterNavTopicRoots(cluster))
       .find((item) => item.slug === topic.slug);
   if (navTopic) {
-    return withConcept(home, trail, navTopic, hashId);
+    const crumbs = withConcept(home, trail, navTopic, hashId, pathname, {
+      subject,
+    });
+    if (
+      isConceptGroupSectionId(hashId) &&
+      !crumbs.some((item) => item.href?.includes(`#${hashId}`))
+    ) {
+      const clusterHit = findNavClusterInSubject(subject, hashId);
+      if (clusterHit) {
+        const topicPath = crumbHrefForPathname(
+          withLocale(locale, topicHref(topic)),
+          pathname,
+        );
+        return [
+          ...crumbs,
+          {
+            label: clusterHit.cluster.title,
+            href: `${topicPath}#${hashId}`,
+          },
+        ];
+      }
+    }
+    return crumbs;
   }
   return [...[home], ...trail];
 }
@@ -199,12 +149,17 @@ function catalogTopicTrailCrumbs(
   const cluster = topic.grouping
     ? getCluster(subject, topic.grouping.cluster)
     : undefined;
+  const omitSubjectCrumb =
+    subjectGroupedOnTrackHub(group.id, subject.slug) ||
+    areRedundantNavTitles(group.title, subject.title);
   const trail: Crumb[] = [
     {
       label: catalogBlurb(locale, group.title),
       href: navGroupCrumbHref(group, pathname),
     },
-    {
+  ];
+  if (!omitSubjectCrumb) {
+    trail.push({
       label: catalogBlurb(locale, subject.title),
       href: navSubjectCrumbHref(
         group,
@@ -214,24 +169,51 @@ function catalogTopicTrailCrumbs(
         },
         pathname,
       ),
-    },
-  ];
+    });
+  }
+  if (isCollapsedGroupedTopic(topic)) {
+    return trail;
+  }
+  const topicIndexHref = crumbHrefForPathname(
+    withLocale(locale, topicHref(topic)),
+    pathname,
+  );
+  const onCatalogTopicPage = isActiveHref(pathname, topicIndexHref);
+  const onClusterIndexPage = Boolean(
+    cluster &&
+    multiTopicClusterIndexTopic(subject, cluster)?.slug === topic.slug &&
+    onCatalogTopicPage,
+  );
   if (cluster && !subject.flatNav && cluster.title.trim()) {
+    const clusterLabel = catalogBlurb(locale, cluster.title);
+    const topicLabel = catalogBlurb(locale, topic.title);
+    const clusterHref = areRedundantNavTitles(clusterLabel, topicLabel)
+      ? topicIndexHref
+      : onClusterIndexPage || onCatalogTopicPage
+        ? topicIndexHref
+        : crumbHrefForPathname(
+            withLocale(locale, `${subjectHref(subject)}#${cluster.id}`),
+            pathname,
+          );
     trail.push({
-      label: catalogBlurb(locale, cluster.title),
-      href: withLocale(locale, `${subjectHref(subject)}#${cluster.id}`),
+      label: clusterLabel,
+      href: clusterHref,
     });
   }
   if (
-    !cluster ||
-    !areRedundantNavTitles(
-      catalogBlurb(locale, cluster.title),
-      catalogBlurb(locale, topic.title),
-    )
+    !onClusterIndexPage &&
+    (!cluster ||
+      !areRedundantNavTitles(
+        catalogBlurb(locale, cluster.title),
+        catalogBlurb(locale, topic.title),
+      ))
   ) {
     trail.push({
       label: catalogBlurb(locale, topic.title),
-      href: withLocale(locale, topicHref(topic)),
+      href: crumbHrefForPathname(
+        withLocale(locale, topicHref(topic)),
+        pathname,
+      ),
     });
   }
   return trail;
@@ -244,7 +226,16 @@ export function crumbsForPath(
   labels: { home: string; instructions: string },
   sections?: readonly NavRootSection[],
 ): readonly Crumb[] {
-  const hashId = hashIdFrom(hash);
+  const rawHashId = hashIdFrom(hash);
+  const { sectionId: hashSectionId, conceptId: hashConceptId } =
+    parseHandbookHashFragment(rawHashId);
+  let hashId = hashConceptId || rawHashId;
+  if (!hashId) {
+    const pathSplit = splitTopicAndConceptPath(pathname);
+    if (pathSplit && !isConceptGroupSectionId(pathSplit.conceptSegment)) {
+      hashId = pathSplit.conceptSegment;
+    }
+  }
   const locale = localeFromPathname(pathname);
   const { path } = stripLocalePrefix(pathname);
   const home: Crumb = {
@@ -278,6 +269,7 @@ export function crumbsForPath(
         [{ label: group.title, href: navGroupCrumbHref(group, pathname) }],
         group.leafTopic,
         hashId,
+        pathname,
       );
     }
 
@@ -288,13 +280,19 @@ export function crumbsForPath(
           [{ label: group.title, href: navGroupCrumbHref(group, pathname) }],
           group.hubTopic,
           hashId,
+          pathname,
         );
       }
       for (const entry of group.entries) {
         switch (entry.kind) {
           case "cluster":
             if (hashId === entry.cluster.id) {
-              const clusterCrumbs = clusterTrailCrumbs(entry.cluster);
+              const clusterCrumbs = clusterTrailCrumbHrefs(
+                entry.cluster,
+                undefined,
+                pathname,
+                locale,
+              );
               if (clusterCrumbs.length > 0) {
                 return [
                   home,
@@ -358,10 +356,17 @@ export function crumbsForPath(
             home,
             [
               { label: group.title, href: navGroupCrumbHref(group, pathname) },
-              { label: entry.topic.title, href: entry.topic.href },
+              {
+                label: entry.topic.title,
+                href: crumbHrefForPathname(
+                  withLocale(locale, entry.topic.href),
+                  pathname,
+                ),
+              },
             ],
             entry.topic,
             hashId,
+            pathname,
           );
         }
         case "subject": {
@@ -423,10 +428,10 @@ export function crumbsForPath(
                 ];
               }
             }
-            const conceptTopic = clusterForConceptInSubject(
-              entry.subject,
-              hashId,
-            )?.topic;
+            const conceptTopic =
+              clusterForConceptOnPathInSubject(entry.subject, hashId, pathname)
+                ?.topic ??
+              clusterForConceptInSubject(entry.subject, hashId)?.topic;
             if (conceptTopic) {
               return withConcept(
                 home,
@@ -442,6 +447,8 @@ export function crumbsForPath(
                 ],
                 conceptTopic,
                 hashId,
+                pathname,
+                { subject: entry.subject },
               );
             }
             return [
@@ -451,7 +458,11 @@ export function crumbsForPath(
             ];
           }
           const catalogTopic = catalogTopicFromPathname(pathname);
-          if (catalogTopic?.grouping?.subject === entry.subject.slug) {
+          if (
+            catalogTopic?.grouping?.subject === entry.subject.slug &&
+            (!findNavTopicOnPath(loopGroups, pathname) ||
+              sections !== undefined)
+          ) {
             const catalogCrumbs = catalogGroupedTopicCrumbs(
               home,
               group,
@@ -482,9 +493,10 @@ export function crumbsForPath(
                 group,
                 cluster,
                 pathname,
+                locale,
               );
               if (typesTrail) {
-                return withConcept(home, typesTrail, topic, hashId);
+                return withConcept(home, typesTrail, topic, hashId, pathname);
               }
               const utilityHub = findUtilityTypesHubTopic(entry.subject);
               const utilityTrail = utilityTypesHubSectionTrail(
@@ -494,14 +506,20 @@ export function crumbsForPath(
                 group,
                 cluster,
                 pathname,
+                locale,
               );
               if (utilityTrail) {
-                return withConcept(home, utilityTrail, topic, hashId);
+                return withConcept(home, utilityTrail, topic, hashId, pathname);
               }
               const subjectAliasTopic = omitTopicCrumbForSubjectAlias(
                 entry.subject,
                 cluster,
                 topic,
+              );
+              const clusterIndexOnPath = navMultiTopicClusterIndexOnPath(
+                cluster,
+                topic,
+                pathname,
               );
               return withConcept(
                 home,
@@ -517,16 +535,35 @@ export function crumbsForPath(
                   ...(subjectAliasTopic
                     ? []
                     : [
-                        ...clusterTrailCrumbs(cluster, entry.subject),
+                        ...clusterTrailCrumbHrefs(
+                          cluster,
+                          entry.subject,
+                          pathname,
+                          locale,
+                        ),
                         ...ancestors.map((ancestor) => ({
                           label: ancestor.title,
-                          href: ancestor.href,
+                          href: crumbHrefForPathname(
+                            withLocale(locale, ancestor.href),
+                            pathname,
+                          ),
                         })),
-                        { label: topic.title, href: topic.href },
+                        ...(clusterIndexOnPath
+                          ? []
+                          : [
+                              {
+                                label: topic.title,
+                                href: crumbHrefForPathname(
+                                  withLocale(locale, topic.href),
+                                  pathname,
+                                ),
+                              },
+                            ]),
                       ]),
                 ],
                 topic,
                 hashId,
+                pathname,
                 { suppressConceptCrumbs: subjectAliasTopic },
               );
             }
@@ -536,7 +573,12 @@ export function crumbsForPath(
         case "cluster": {
           if (isActiveHref(pathname, entry.subjectHref)) {
             if (hashId === entry.cluster.id) {
-              const clusterCrumbs = clusterTrailCrumbs(entry.cluster);
+              const clusterCrumbs = clusterTrailCrumbHrefs(
+                entry.cluster,
+                undefined,
+                pathname,
+                locale,
+              );
               if (clusterCrumbs.length > 0) {
                 return [
                   home,
@@ -555,6 +597,11 @@ export function crumbsForPath(
             }
             const topic = trail[trail.length - 1]!;
             const ancestors = trail.slice(0, -1);
+            const clusterIndexOnPath = navMultiTopicClusterIndexOnPath(
+              entry.cluster,
+              topic,
+              pathname,
+            );
             return withConcept(
               home,
               [
@@ -562,15 +609,34 @@ export function crumbsForPath(
                   label: group.title,
                   href: navGroupCrumbHref(group, pathname),
                 },
-                ...clusterTrailCrumbs(entry.cluster),
+                ...clusterTrailCrumbHrefs(
+                  entry.cluster,
+                  undefined,
+                  pathname,
+                  locale,
+                ),
                 ...ancestors.map((ancestor) => ({
                   label: ancestor.title,
-                  href: ancestor.href,
+                  href: crumbHrefForPathname(
+                    withLocale(locale, ancestor.href),
+                    pathname,
+                  ),
                 })),
-                { label: topic.title, href: topic.href },
+                ...(clusterIndexOnPath
+                  ? []
+                  : [
+                      {
+                        label: topic.title,
+                        href: crumbHrefForPathname(
+                          withLocale(locale, topic.href),
+                          pathname,
+                        ),
+                      },
+                    ]),
               ],
               topic,
               hashId,
+              pathname,
             );
           }
           break;
@@ -589,9 +655,8 @@ export function crumbsForPath(
   const { rest: logicalPath } = peelSectionPrefix(path);
   const segments = logicalPath.slice(1).split("/").filter(Boolean);
   const trackSlug = segments[0];
-  const topicSlug = segments[1];
-  if (trackSlug && topicSlug && isTrackId(trackSlug)) {
-    const topic = getTopic(trackSlug, topicSlug);
+  if (trackSlug && segments.length > 1 && isTrackId(trackSlug)) {
+    const topic = topicFromConspectSegments(trackSlug, segments.slice(1));
     const track = getTrack(trackSlug);
     if (topic && track) {
       const trackGroup =
@@ -648,7 +713,7 @@ export function crumbsForPath(
           findNavTopicOnPath(loopGroups, pathname) ??
           findNavTopicOnPath(groups, pathname);
         if (navTopic) {
-          return withConcept(home, trail, navTopic, hashId);
+          return withConcept(home, trail, navTopic, hashId, pathname);
         }
         return [...[home], ...trail];
       }
@@ -697,6 +762,7 @@ function typesHubSectionTrail(
   group: NavGroup,
   cluster: NavCluster,
   pathname: string,
+  locale: ReturnType<typeof localeFromPathname>,
 ): readonly Crumb[] | undefined {
   if (!typesHub) {
     return undefined;
@@ -707,7 +773,7 @@ function typesHubSectionTrail(
       label: subject.title,
       href: navSubjectCrumbHref(group, subject, pathname),
     },
-    ...clusterTrailCrumbs(cluster, subject),
+    ...clusterTrailCrumbHrefs(cluster, subject, pathname, locale),
     { label: typesHub.title, href: typesHub.href },
   ];
   if (topic.slug === TYPES_HUB_SLUG) {
@@ -727,6 +793,7 @@ function utilityTypesHubSectionTrail(
   group: NavGroup,
   _cluster: NavCluster,
   pathname: string,
+  locale: ReturnType<typeof localeFromPathname>,
 ): readonly Crumb[] | undefined {
   void _cluster;
   if (!utilityHub) {
@@ -749,29 +816,196 @@ function utilityTypesHubSectionTrail(
   return [...base, { label: topic.title, href: topic.href }];
 }
 
+function conceptInTopicTree(
+  topic: NavTopic,
+  hashId: string,
+): NavTopic["concepts"][number] | undefined {
+  const atRoot = conceptById(topic.concepts, hashId);
+  if (atRoot) {
+    return atRoot;
+  }
+  for (const nested of topic.nestedTopics ?? []) {
+    const hit = conceptInTopicTree(nested, hashId);
+    if (hit) {
+      return hit;
+    }
+  }
+  return undefined;
+}
+
+function resolveConceptForTopic(
+  topic: NavTopic,
+  hashId: string,
+  subject?: NavSubject,
+):
+  | { readonly concept: NavTopic["concepts"][number]; readonly topic: NavTopic }
+  | undefined {
+  const onTopic = conceptInTopicTree(topic, hashId);
+  if (onTopic) {
+    return { concept: onTopic, topic };
+  }
+  if (!subject) {
+    return undefined;
+  }
+  for (const cluster of navSubjectClusters(subject)) {
+    for (const root of clusterNavTopicRoots(cluster)) {
+      if (root.slug !== topic.slug) {
+        continue;
+      }
+      const hit = conceptInTopicTree(root, hashId);
+      if (hit) {
+        return { concept: hit, topic: root };
+      }
+    }
+  }
+  const catalogHit = clusterForConceptInSubject(subject, hashId);
+  if (catalogHit) {
+    const hit = conceptInTopicTree(catalogHit.topic, hashId);
+    if (hit) {
+      return { concept: hit, topic: catalogHit.topic };
+    }
+  }
+  return undefined;
+}
+
+function nestedConceptGroupForTopicConcept(
+  subject: NavSubject,
+  topicSlug: string,
+  hashId: string,
+): NavCluster | undefined {
+  for (const cluster of navSubjectClusters(subject)) {
+    for (const nested of cluster.nestedClusters ?? []) {
+      if (!isConceptGroupSectionId(nested.id)) {
+        continue;
+      }
+      if (
+        nested.topics.some(
+          (row) => row.slug === topicSlug && conceptInTopicTree(row, hashId),
+        )
+      ) {
+        return nested;
+      }
+    }
+  }
+  return undefined;
+}
+
+function orderedMarkdownGroupLabel(
+  topic: NavTopic,
+  conceptId: string,
+): string | undefined {
+  let currentGroup: string | undefined;
+  const visit = (row: NavTopic): string | undefined => {
+    for (const item of row.concepts) {
+      if (item.group?.trim()) {
+        currentGroup = item.group.trim();
+      }
+      if (item.id === conceptId) {
+        return currentGroup;
+      }
+    }
+    for (const nested of row.nestedTopics ?? []) {
+      const hit = visit(nested);
+      if (hit) {
+        return hit;
+      }
+    }
+    return undefined;
+  };
+  return visit(topic);
+}
+
+function markdownGroupCrumb(
+  groupLabel: string,
+  sectionId: string,
+  topicHref: string,
+  pathname?: string,
+): Crumb {
+  const topicPath = pathname
+    ? crumbHrefForPathname(topicHref, pathname)
+    : topicHref;
+  return {
+    label: conceptGroupDisplayLabel(groupLabel),
+    href: `${topicPath}#${sectionId}`,
+  };
+}
+
 function withConcept(
   home: Crumb,
   trail: readonly Crumb[],
   topic: NavTopic,
   hashId: string,
-  options?: { readonly suppressConceptCrumbs?: boolean },
+  pathname?: string,
+  options?: {
+    readonly suppressConceptCrumbs?: boolean;
+    readonly subject?: NavSubject;
+  },
 ): readonly Crumb[] {
-  const concept = conceptById(topic.concepts, hashId);
   const crumbs = [home, ...trail];
+  const resolved = resolveConceptForTopic(topic, hashId, options?.subject);
+  const concept = resolved?.concept;
+  const topicForConcept = resolved?.topic ?? topic;
+
+  if (
+    !concept &&
+    isConceptGroupSectionId(hashId) &&
+    !options?.suppressConceptCrumbs
+  ) {
+    const groupLabel = topicForConcept.concepts.find(
+      (item) => item.group && conceptGroupSectionDomId(item.group) === hashId,
+    )?.group;
+    const clusterHit = options?.subject
+      ? findNavClusterInSubject(options.subject, hashId)
+      : undefined;
+    const label = groupLabel ?? clusterHit?.cluster.title;
+    if (label) {
+      return [
+        ...crumbs,
+        markdownGroupCrumb(label, hashId, topicForConcept.href, pathname),
+      ];
+    }
+  }
+
   if (concept && !options?.suppressConceptCrumbs) {
     const tail: Crumb[] = [];
-    if (concept.group) {
-      tail.push({
-        label: concept.group,
-        sectionScrollId: conceptGroupSectionDomId(concept.group),
-      });
+    let groupLabel = concept.group?.trim();
+    let sectionId = groupLabel
+      ? conceptGroupSectionDomId(groupLabel)
+      : undefined;
+    if (!groupLabel && options?.subject) {
+      const nestedGroup = nestedConceptGroupForTopicConcept(
+        options.subject,
+        topic.slug,
+        hashId,
+      );
+      if (nestedGroup) {
+        groupLabel = nestedGroup.title;
+        sectionId = nestedGroup.id;
+      }
+    }
+    if (!groupLabel) {
+      const ordered = orderedMarkdownGroupLabel(topicForConcept, concept.id);
+      if (ordered) {
+        groupLabel = ordered;
+        sectionId = conceptGroupSectionDomId(ordered);
+      }
+    }
+    if (groupLabel && sectionId) {
+      tail.push(
+        markdownGroupCrumb(
+          groupLabel,
+          sectionId,
+          topicForConcept.href,
+          pathname,
+        ),
+      );
     }
     tail.push({ label: concept.title });
     return [...crumbs, ...tail];
   }
-  const last = crumbs[crumbs.length - 1];
-  if (!last) {
+
+  if (!hashId) {
     return crumbs;
   }
-  return [...crumbs.slice(0, -1), { label: last.label }];
+  return crumbs;
 }

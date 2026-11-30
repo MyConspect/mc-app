@@ -2,20 +2,66 @@ import { catalogBlurb } from "@/lib/i18n/catalog";
 import type { Locale } from "@/lib/i18n/locales";
 import { withLocale } from "@/lib/i18n/paths";
 import {
+  attachTitleTwinHubChildLists,
   expandClusterSectionsForConceptIndex,
   type ClusterConceptIndexExpandOptions,
   type SubjectClusterSection,
 } from "./clusterConceptIndex";
-import { clusterTargetHref, subjectClusterCards } from "./index";
-import type { Subject } from "./index";
+import {
+  clusterHref,
+  clusterTargetHref,
+  subjectClusterCards,
+  topicsForCluster,
+} from "./index";
+import type { Subject, TopicCluster } from "./index";
+import { isTrackQuestionCluster } from "./index";
+import { areRedundantNavTitles } from "@/lib/nav/navUtils";
+import {
+  stripRedundantClusterTitleItems,
+  subjectClustersForTitleTwinRollup,
+} from "./clusterConceptIndex";
 
 type LocalizeSubjectClusterOptions = ClusterConceptIndexExpandOptions & {
   /** Subject hubs list concepts under title-twin clusters; track hubs keep cluster links only. */
   readonly expandTitleTwinTopics?: boolean;
 };
 
+function clusterIsTitleTwinDedicatedLink(
+  subject: Subject,
+  cluster: TopicCluster,
+): boolean {
+  const topics = topicsForCluster(subject, cluster.id);
+  if (topics.length !== 1) {
+    return false;
+  }
+  const [topic] = topics;
+  if (!areRedundantNavTitles(cluster.title, topic.title)) {
+    return false;
+  }
+  return clusterTargetHref(subject, cluster) !== clusterHref(subject, cluster);
+}
+
+/** Node.js-style hubs: cluster headings link to topic pages (no inline concept rows). */
+export function subjectHubTitleTwinLinkOnly(
+  subject: Subject,
+  locale: Locale,
+): boolean {
+  const clusters = subject.clusters.filter(
+    (cluster) =>
+      !isTrackQuestionCluster(cluster.id) &&
+      topicsForCluster(subject, cluster.id).length > 0,
+  );
+  if (clusters.length <= 1) {
+    return false;
+  }
+  return clusters.every((cluster) =>
+    clusterIsTitleTwinDedicatedLink(subject, cluster),
+  );
+}
+
 export function localizeSubjectClusterSections(
   locale: Locale,
+  subject: Subject,
   sections: ReturnType<typeof subjectClusterCards>,
   options?: LocalizeSubjectClusterOptions,
 ): SubjectClusterSection[] {
@@ -31,7 +77,21 @@ export function localizeSubjectClusterSections(
     })),
   }));
   if (options?.expandTitleTwinTopics === false) {
-    return localized;
+    const rolled = subjectClustersForTitleTwinRollup(
+      subject.slug,
+      localized.map((entry) => entry.cluster),
+    );
+    const rolledIds = new Set(rolled.map((entry) => entry.id));
+    const rolledLocalized =
+      rolledIds.size < localized.length
+        ? localized.filter((section) => rolledIds.has(section.cluster.id))
+        : localized;
+    if (options?.titleTwinGroupHeadingsOnly) {
+      return rolledLocalized.map((section) =>
+        attachTitleTwinHubChildLists(locale, section, subject),
+      );
+    }
+    return rolledLocalized.map(stripRedundantClusterTitleItems);
   }
   const { expandTitleTwinTopics: _omit, ...expandOptions } = options ?? {};
   return expandClusterSectionsForConceptIndex(locale, localized, expandOptions);
@@ -61,7 +121,7 @@ export function localizedClusterSectionsForSubject(
   return attachClusterHeadingHrefs(
     locale,
     subject,
-    localizeSubjectClusterSections(locale, sections, options),
+    localizeSubjectClusterSections(locale, subject, sections, options),
   );
 }
 

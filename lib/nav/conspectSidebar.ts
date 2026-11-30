@@ -47,7 +47,7 @@ export function conspectSingleTopicClusterExpandsInSidebar(
   cluster: NavCluster,
 ): boolean {
   if ((cluster.nestedClusters?.length ?? 0) > 0) {
-    return false;
+    return true;
   }
   if (cluster.topics.length !== 1) {
     return false;

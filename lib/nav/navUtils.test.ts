@@ -9,6 +9,7 @@ import {
   shouldOpenInterviewTopicFold,
   shouldShowInterviewTopicSidebarConcepts,
   shouldShowTopicConceptFold,
+  topicClusterIndexHeading,
   topicLeafIndexHeading,
 } from "./navUtils";
 
@@ -51,6 +52,21 @@ test("sidebar fold requires visible children, not outline title twins alone", ()
   assert.equal(isRedundantTopicConceptTitle("Kafka", "Kafka"), true);
   assert.equal(shouldShowTopicConceptFold("Kafka", concepts, 0), false);
   assert.equal(shouldShowTopicConceptFold("Kafka", concepts, 1), true);
+});
+
+test("topicClusterIndexHeading uses cluster title on multi-topic index route", () => {
+  const index = getTopic("computer-science", "sd-architecture");
+  assert.ok(index);
+  assert.equal(
+    topicClusterIndexHeading("en", index, "System Design — Styles"),
+    "Architecture",
+  );
+  const sibling = getTopic("computer-science", "special-architecture");
+  assert.ok(sibling);
+  assert.equal(
+    topicClusterIndexHeading("en", sibling, "Architecture patterns"),
+    "Architecture patterns",
+  );
 });
 
 test("topicLeafIndexHeading prefers catalog title over markdown H1", () => {

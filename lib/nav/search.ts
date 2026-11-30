@@ -1,3 +1,5 @@
+import { formatHandbookHash } from "./handbookHash";
+import { conceptPathHref } from "./conceptPath";
 import { navSubjectClusters } from "./subjectClusters";
 import { flattenNavTopics } from "./topicTree";
 import type {
@@ -107,8 +109,15 @@ export function conceptBodySnippet(
   return snippet;
 }
 
-export function conceptHref(topicHrefValue: string, conceptId: string): string {
-  return `${topicHrefValue}#${conceptId}`;
+export function conceptHref(
+  topicHrefValue: string,
+  conceptId: string,
+  sectionId = "",
+): string {
+  if (sectionId) {
+    return `${topicHrefValue}${formatHandbookHash(sectionId, conceptId)}`;
+  }
+  return conceptPathHref(topicHrefValue, conceptId);
 }
 
 export function splitHref(href: string): { pathname: string; hash: string } {

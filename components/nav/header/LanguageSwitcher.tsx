@@ -14,13 +14,8 @@ import {
 import { createPortal } from "react-dom";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { pathWithoutLocale, withLocale } from "@/lib/i18n/paths";
-import {
-  followHandbookHref,
-  getHash,
-  getServerHash,
-  queueHandbookHref,
-  subscribeHash,
-} from "../utils/hash";
+import { getHash, getServerHash, subscribeHash } from "../utils/hash";
+import { navigateHandbook, queueHandbookNavigate } from "../navigateHandbook";
 
 const LABELS: Record<Locale, string> = {
   en: "EN",
@@ -51,7 +46,7 @@ export function LanguageSwitcher({
         return;
       }
       const href = `${withLocale(next, pathRest)}${hash}`;
-      followHandbookHref(href, pathname, (path) => {
+      navigateHandbook(href, pathname, (path) => {
         router.push(path, { scroll: false });
       });
     },
@@ -83,7 +78,7 @@ export function LanguageSwitcher({
               if (active) {
                 return;
               }
-              queueHandbookHref(href);
+              queueHandbookNavigate(href);
             }}
             className={
               active

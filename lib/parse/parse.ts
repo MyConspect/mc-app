@@ -3,6 +3,8 @@ import sanitizeHtml from "sanitize-html";
 import { hrefForFile } from "@/lib/catalog";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
 import { withLocale } from "@/lib/i18n/paths";
+import { isConceptGroupSectionId } from "@/lib/nav/conceptGroupSection";
+import { conceptPathHref } from "@/lib/nav/conceptPath";
 import { highlightMarkdownFences } from "./highlight";
 import {
   structureConceptBody,
@@ -190,40 +192,6 @@ export function slugify(value: string): string {
   return slug || "section";
 }
 
-function compactSlug(id: string): string {
-  return id.replace(/-/g, "");
-}
-
-/** Align a markdown hash with `slugify(link text)` when it is clearly the same concept. */
-export function canonicalLinkHash(
-  linkText: string,
-  hash: string | undefined,
-): string | undefined {
-  if (!hash) {
-    return undefined;
-  }
-  const raw = hash.replace(/^#/, "");
-  if (!raw) {
-    return undefined;
-  }
-  const fromText = slugify(linkText);
-  if (raw === fromText) {
-    return `#${raw}`;
-  }
-  const compactRaw = compactSlug(raw);
-  const compactText = compactSlug(fromText);
-  if (compactRaw === compactText) {
-    return `#${fromText}`;
-  }
-  if (raw.startsWith("q-") && fromText.length >= 12) {
-    return `#${fromText}`;
-  }
-  if (fromText.length === 96 && compactRaw.startsWith(compactText)) {
-    return `#${fromText}`;
-  }
-  return `#${raw}`;
-}
-
 function rewriteNoteLinks(markdown: string, locale: Locale): string {
   const mdLinks =
     /\[([^\]]+)\]\((?:\.\.\/)?(?:\.\/)?(\d+_[a-z0-9_]+\.md)(#[^)\s]*)?\)/gi;
@@ -237,17 +205,24 @@ function rewriteNoteLinks(markdown: string, locale: Locale): string {
     if (!href) {
       return undefined;
     }
-    return withLocale(locale, `${href}${hash ?? ""}`);
+    if (!hash) {
+      return withLocale(locale, href);
+    }
+    const raw = hash.replace(/^#/, "").trim();
+    if (!raw) {
+      return withLocale(locale, href);
+    }
+    if (isConceptGroupSectionId(raw)) {
+      return withLocale(locale, `${href}#${raw}`);
+    }
+    return withLocale(locale, conceptPathHref(href, raw));
   };
 
   return markdown
-    .replace(
-      mdLinks,
-      (full, text: string, file: string, hash?: string) => {
-        const next = replaceFile(file, canonicalLinkHash(text, hash));
-        return next ? `[${text}](${next})` : full;
-      },
-    )
+    .replace(mdLinks, (full, text: string, file: string, hash?: string) => {
+      const next = replaceFile(file, hash);
+      return next ? `[${text}](${next})` : full;
+    })
     .replace(hrefs, (full, file: string, hash?: string) => {
       const next = replaceFile(file, hash);
       return next ? `href="${next}"` : full;
@@ -336,8 +311,7 @@ async function collectConcepts(
   const interviewConcepts = interviewConceptItems(
     interview,
     usedIds,
-    (block) =>
-      renderHtml(stripDuplicateHeadingsInDetails(block.body), options),
+    (block) => renderHtml(stripDuplicateHeadingsInDetails(block.body), options),
     anchorTitles,
     options.hideAnswers ?? false,
   );

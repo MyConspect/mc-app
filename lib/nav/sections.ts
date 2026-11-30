@@ -1,4 +1,13 @@
-import { getTopic, isTrackId, type TrackId } from "@/lib/catalog";
+import {
+  getCluster,
+  getSubject,
+  getTopic,
+  isTrackId,
+  multiTopicClusterIndexTopic,
+  topicFromConspectSegments,
+  topicHref,
+  type TrackId,
+} from "@/lib/catalog";
 import {
   homeHref,
   localeFromPathname,
@@ -57,13 +66,14 @@ export function inferNavRootSection(pathname: string): NavRootSectionId {
   }
   const segments = peeled.rest.slice(1).split("/").filter(Boolean);
   const trackSlug = segments[0];
-  const topicSlug = segments[1];
   if (!trackSlug || !isTrackId(trackSlug)) {
     const persisted = readPersistedNavRootSection();
     return persisted ?? "conspect";
   }
-  if (topicSlug) {
-    const topic = getTopic(trackSlug, topicSlug);
+  if (segments.length > 1) {
+    const topic =
+      topicFromConspectSegments(trackSlug, segments.slice(1)) ??
+      getTopic(trackSlug, segments[1]!);
     if (topic && isInterviewSectionTopic(topic)) {
       persistNavRootSection("interviews");
       return "interviews";
@@ -142,6 +152,39 @@ export function clusterNavigateHref(
 
 function firstTopicInGroup(group: NavGroup): NavTopic | null {
   return navTopics([group])[0] ?? null;
+}
+
+function catalogTopicForInterviewCrumb(group: NavGroup, pathname: string) {
+  if (!isTrackId(group.id)) {
+    return null;
+  }
+  const { path } = stripLocalePrefix(pathname);
+  const { rest } = peelSectionPrefix(path);
+  const segments = rest.slice(1).split("/").filter(Boolean);
+  const trackSlug = segments[0];
+  if (trackSlug !== group.id || segments.length < 2) {
+    return null;
+  }
+  return topicFromConspectSegments(trackSlug, segments.slice(1)) ?? null;
+}
+
+/** Interview breadcrumb landing for the current page’s subject cluster (not the track’s first topic). */
+function interviewClusterIndexHrefFromPathname(
+  group: NavGroup,
+  pathname: string,
+): string | null {
+  const catalogTopic = catalogTopicForInterviewCrumb(group, pathname);
+  const grouping = catalogTopic?.grouping;
+  if (!grouping || !isTrackId(group.id)) {
+    return null;
+  }
+  const subject = getSubject(group.id, grouping.subject);
+  const cluster = subject ? getCluster(subject, grouping.cluster) : undefined;
+  const indexTopic =
+    subject && cluster
+      ? multiTopicClusterIndexTopic(subject, cluster)
+      : undefined;
+  return indexTopic ? topicHref(indexTopic) : null;
 }
 
 function subjectTopicsInGroup(
@@ -232,15 +275,25 @@ function pairedTopicInGroup(
   const { rest } = peelSectionPrefix(path);
   const segments = rest.slice(1).split("/").filter(Boolean);
   const trackSlug = segments[0];
-  const topicSlug = segments[1];
-  if (!trackSlug || !isTrackId(trackSlug) || !topicSlug) {
+  if (!trackSlug || !isTrackId(trackSlug) || segments.length < 2) {
     return null;
   }
+  const topicSlug = segments[1]!;
 
   const topics = navTopics([group]);
   const exact = topics.find((topic) => topic.href === pathname);
   if (exact) {
     return exact;
+  }
+
+  const catalogTopic = topicFromConspectSegments(trackSlug, segments.slice(1));
+  if (catalogTopic) {
+    const byCatalogSlug = topics.find(
+      (topic) => topic.slug === catalogTopic.slug,
+    );
+    if (byCatalogSlug) {
+      return byCatalogSlug;
+    }
   }
 
   const bySubject = pairedBySubject(
@@ -310,6 +363,10 @@ export function navGroupCrumbHref(group: NavGroup, pathname: string): string {
   const sectionId = inferNavRootSection(pathname);
   if (sectionId === "interviews") {
     persistNavRootSection("interviews");
+    const clusterIndex = interviewClusterIndexHrefFromPathname(group, pathname);
+    if (clusterIndex) {
+      return withHandbookSection(clusterIndex, sectionId);
+    }
   }
   const href = groupNavigateHref(group, sectionId);
   return withHandbookSection(href, sectionId);
@@ -365,6 +422,14 @@ export function navSubjectCrumbHref(
   const trackSlug = group.id;
   if (!isTrackId(trackSlug)) {
     return withHandbookSection(subject.href, sectionId);
+  }
+  const clusterIndex = interviewClusterIndexHrefFromPathname(group, pathname);
+  if (
+    clusterIndex &&
+    catalogTopicForInterviewCrumb(group, pathname)?.grouping?.subject ===
+      subject.slug
+  ) {
+    return withHandbookSection(clusterIndex, sectionId);
   }
   const { path } = stripLocalePrefix(pathname);
   const { rest } = peelSectionPrefix(path);

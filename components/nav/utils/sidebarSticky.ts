@@ -49,6 +49,31 @@ function followsInDocument(after: Element, before: Element): boolean {
   );
 }
 
+/** Last path-pinned row under this track header (sticky stack), if any. */
+function lastPathPinnedRowInTrack(
+  nav: HTMLElement,
+  trackHeader: HTMLElement,
+): HTMLElement | null {
+  const tracks = [...nav.querySelectorAll<HTMLElement>(TRACK_BOUNDARY)];
+  const nextTrack =
+    tracks.find(
+      (track) => track !== trackHeader && followsInDocument(track, trackHeader),
+    ) ?? null;
+  let last: HTMLElement | null = null;
+  for (const row of nav.querySelectorAll<HTMLElement>(
+    `${TRACK_CHILD_ROW}[${PATH_ATTR}="true"]`,
+  )) {
+    if (!followsInDocument(row, trackHeader)) {
+      continue;
+    }
+    if (nextTrack && !followsInDocument(nextTrack, row)) {
+      continue;
+    }
+    last = row;
+  }
+  return last;
+}
+
 /** Last visible row in an open track (`display: contents` safe). */
 export function lastNavRowInTrack(
   nav: HTMLElement,
@@ -109,13 +134,39 @@ function topVarName(element: HTMLElement) {
   }
 }
 
+function pathRowVisible(element: HTMLElement): boolean {
+  if (!element.isConnected) {
+    return false;
+  }
+  const rect = element.getBoundingClientRect();
+  return rect.height > 0 || rect.width > 0;
+}
+
+/** Path pins for the active track scope only — ignore collapsed tracks still mounted at 0fr. */
 function pathElements(nav: Element) {
-  return nav.querySelectorAll<HTMLElement>(
+  const scope = nav.querySelector("[data-nav-sticky-scope]");
+  const root = scope ?? nav;
+  return [...root.querySelectorAll<HTMLElement>(
     `[${PATH_ATTR}="true"], [data-nav-pin]`,
-  );
+  )].filter(pathRowVisible);
 }
 
 export type StickyVars = Readonly<Record<string, string>>;
+
+let remeasureStickyPath: (() => void) | null = null;
+
+export function registerStickyPathRemeasure(listener: () => void): () => void {
+  remeasureStickyPath = listener;
+  return () => {
+    if (remeasureStickyPath === listener) {
+      remeasureStickyPath = null;
+    }
+  };
+}
+
+export function requestStickyPathRemeasure(): void {
+  remeasureStickyPath?.();
+}
 
 export function stickyVarsEqual(left: StickyVars, right: StickyVars): boolean {
   const keys = Object.keys(left);
@@ -138,6 +189,82 @@ type StickyStyle = StickyStyleRead & {
   setProperty(name: string, value: string): void;
   removeProperty(name: string): string;
 };
+
+const STICKY_SCROLLER_VARS = [
+  "--nav-sticky-inset",
+  "--nav-sticky-cover",
+  "--nav-chrome-h",
+  "--nav-guide-track",
+  "--nav-guide-track-span",
+  "--nav-guide-subject",
+  ...Object.values(TOP_VARS),
+] as const;
+
+function readStickyScrollerVars(style: StickyStyleRead): StickyVars {
+  const vars: Record<string, string> = {};
+  for (const key of STICKY_SCROLLER_VARS) {
+    const value = style.getPropertyValue(key).trim();
+    if (value) {
+      vars[key] = value;
+    }
+  }
+  return vars;
+}
+
+/**
+ * Zero sticky cover + slide transforms during track swaps without clearing
+ * per-row sticky tops (avoids sidebar row flash).
+ */
+export function resetStickyPathCover(previousVars: StickyVars = {}): StickyVars {
+  const nav = document.getElementById(HANDBOOK_SIDEBAR_ID);
+  const scroller = document.getElementById(HANDBOOK_NAV_ASIDE_ID);
+  if (!scroller) {
+    return previousVars;
+  }
+  if (nav) {
+    for (const element of pathElements(nav)) {
+      element.style.removeProperty("transform");
+    }
+    for (const guide of nav.querySelectorAll<HTMLElement>("[data-nav-guide]")) {
+      guide.style.removeProperty("transform");
+    }
+  }
+  scroller.removeAttribute("data-nav-sticky-sliding");
+  const cleared: StickyVars = { "--nav-sticky-cover": "0px" };
+  const previous =
+    Object.keys(previousVars).length > 0
+      ? previousVars
+      : readStickyScrollerVars(scroller.style);
+  writeStickyVars(scroller.style, cleared, previous);
+  return { ...previous, ...cleared };
+}
+
+/**
+ * Clear sticky tops, transforms, and cover during track switches so the aside
+ * does not briefly gain phantom scroll height.
+ */
+export function resetStickyPathLayout(previousVars: StickyVars = {}): StickyVars {
+  const nav = document.getElementById(HANDBOOK_SIDEBAR_ID);
+  const scroller = document.getElementById(HANDBOOK_NAV_ASIDE_ID);
+  if (!nav || !scroller) {
+    return {};
+  }
+  clearStickyTopSelf(nav);
+  for (const element of pathElements(nav)) {
+    element.style.removeProperty("transform");
+  }
+  for (const guide of nav.querySelectorAll<HTMLElement>("[data-nav-guide]")) {
+    guide.style.removeProperty("transform");
+  }
+  scroller.removeAttribute("data-nav-sticky-sliding");
+  const cleared: StickyVars = { "--nav-sticky-cover": "0px" };
+  const previous =
+    Object.keys(previousVars).length > 0
+      ? previousVars
+      : readStickyScrollerVars(scroller.style);
+  writeStickyVars(scroller.style, cleared, previous);
+  return cleared;
+}
 
 /** Write CSS vars without React state so scroll/measure does not rerender the tree. */
 export function writeStickyVars(
@@ -197,8 +324,12 @@ export function measureOpenTrackGuideSpan(
   const { gap } = stickySpacing(nav);
   const guideStart =
     scrollerContentY(scroller, trackHeader) + trackHeader.offsetHeight + gap;
-  const lastRow = lastNavRowInTrack(nav, trackHeader);
-  const boundary = scrollerContentY(scroller, lastRow) + lastRow.offsetHeight;
+  const pinnedLast = lastPathPinnedRowInTrack(nav, trackHeader);
+  if (!pinnedLast) {
+    return undefined;
+  }
+  const boundary =
+    scrollerContentY(scroller, pinnedLast) + pinnedLast.offsetHeight;
   const span = boundary - guideStart - GUIDE_END_TRIM_PX;
   return Math.max(0, Math.round(span));
 }

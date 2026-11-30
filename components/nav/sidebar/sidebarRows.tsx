@@ -33,13 +33,21 @@ import {
 import { useTopicNavConcepts } from "@/components/topic/context/TopicNavConceptsContext";
 import { navTopicTreeContainsHref } from "@/lib/nav/topicTree";
 import { BookmarkStar } from "../ui/BookmarkButton";
+import { navFoldInstant } from "../hooks/useMdUp";
+import { useNavRowSnapshot } from "../hooks/useNavRowSnapshot";
+import {
+  clusterChevronDisplayOpen,
+  clusterFoldDrillHighlighted,
+  clusterNavFoldExpanded,
+  clusterNavFoldOpen,
+} from "../policy/clusterFoldPolicy";
+import { navFoldExpandFromPath } from "../policy/sidebarRowPolicy";
 import { NavChevron, NavFold } from "../ui/NavFold";
 import { NavGuide } from "../ui/NavGuide";
+import { navigateHandbook, queueHandbookNavigate } from "../navigateHandbook";
 import {
   applySameDocumentHref,
-  followHandbookHref,
   hashIdFrom,
-  queueHandbookHref,
   replacePathHash,
   setHashOnPath,
 } from "../utils/hash";
@@ -63,7 +71,10 @@ import {
   isSubjectForceClosed,
   topicIsMobileNavLeaf,
 } from "../utils/location";
-import { clusterHasActiveConcept } from "../utils/location/shared";
+import {
+  clusterHasActiveConcept,
+  clusterHasActiveConceptOnPath,
+} from "../utils/location/shared";
 import {
   conceptGroupDisplayLabel,
   conceptGroupSectionDomId,
@@ -93,20 +104,36 @@ import {
   navSubjectNavigateHref,
 } from "@/lib/nav/sections";
 import {
+  isTitleTwinDedicatedCluster,
+  shouldNavigateToTitleTwinCluster,
+  clusterHubIndexTopic as navClusterHubIndexTopic,
+  multiTopicClusterDrillHref,
+  titleTwinClusterTargetPath,
+} from "@/lib/nav/titleTwinClusterNavigate";
+import {
+  navTopicStubForTitleTwinChild,
+  titleTwinChildLinksForCluster,
+} from "@/lib/nav/titleTwinSidebarChildren";
+import { subjectClustersForTitleTwinRollup } from "@/lib/catalog/titleTwinClusterRollup";
+import {
   conspectClusterExpandsInSidebar,
   conspectClusterLeavesInSidebar,
   conspectSingleTopicClusterExpandsInSidebar,
   conspectSubjectHubSectionWithConcepts,
   navSidebarSchema,
 } from "@/lib/nav/conspectSidebar";
-import { resolveConceptId } from "@/lib/nav/conceptHash";
+import {
+  resolveConceptId,
+  resolveConceptIdStrict,
+} from "@/lib/nav/conceptHash";
 import {
   closeNavSoon,
   navAncestorPathHighlightForTrack,
+  navClusterSubjectHubMobileHighlight,
   navPathHighlightedForTrack,
   navTopicRowFocusedHighlight,
   navTrackSubjectPathHighlightForTrack,
-  navPathPinned,
+  navPathPinnedForTrack,
   NAV_ROW_GAP,
   navRowHorizontalPad,
   rowClass,
@@ -140,10 +167,9 @@ function navConceptListHasActiveId(
   if (concepts.some((concept) => concept.id === activeConceptId)) {
     return true;
   }
-  const resolved = resolveConceptId(activeConceptId, concepts);
+  const resolved = resolveConceptIdStrict(activeConceptId, concepts);
   return (
-    resolved.length > 0 &&
-    concepts.some((concept) => concept.id === resolved)
+    resolved.length > 0 && concepts.some((concept) => concept.id === resolved)
   );
 }
 
@@ -170,11 +196,15 @@ function topicGroupFoldOpen(
   topicHref: string,
   concepts: readonly NavConcept[],
   openClusterKey: string | null,
+  sectionId: NavRootSectionId,
 ): boolean {
   if (!openClusterKey) {
     return false;
   }
-  const topicPath = topicHref.split("#")[0] ?? topicHref;
+  const topicPath =
+    splitHref(
+      withHandbookSection(topicHref.split("#")[0] ?? topicHref, sectionId),
+    ).pathname || topicHref;
   const labels = new Set<string>();
   for (const concept of concepts) {
     if (concept.group) {
@@ -194,7 +224,12 @@ import {
   offHubClusterFoldCollapse,
   subjectHubClusterFoldClick,
   topicConceptFoldClick,
+  clusterRowOnCatalogTopicPage,
+  persistedClusterFoldOpen,
+  sidebarClusterFoldHashOnClick,
   topicPageClusterFoldClick,
+  topicPageClusterFoldExpanded,
+  topicPageConceptGroupClick,
 } from "@/lib/nav/sidebarClusterFoldToggle";
 
 function applySidebarClusterFoldHash(
@@ -210,10 +245,9 @@ function applySidebarClusterFoldHash(
 function applyConceptGroupFoldHash(
   pathname: string,
   click: ReturnType<typeof topicPageClusterFoldClick>,
-  hasSidebarChildren: boolean,
+  _hasSidebarChildren: boolean,
   hubDrillOnly: boolean,
-  /** Interview topics: sync section hash to main while Q&A stay in the aside. */
-  sectionHashInMain: boolean,
+  _sectionHashInMain: boolean,
 ): void {
   if (hubDrillOnly) {
     applySidebarClusterFoldHash(
@@ -222,22 +256,61 @@ function applyConceptGroupFoldHash(
     );
     return;
   }
-  if (hasSidebarChildren && !click.closing) {
-    applySidebarClusterFoldHash(
-      pathname,
-      sectionHashInMain ? click.replaceHashWith : null,
-    );
-    return;
-  }
   applySidebarClusterFoldHash(pathname, click.replaceHashWith);
 }
 
 function clusterSidebarTopicHref(cluster: NavCluster): string | null {
-  const onlyTopic = cluster.topics.length === 1 ? cluster.topics[0] : null;
-  if (!onlyTopic || !conspectClusterExpandsInSidebar(cluster)) {
+  if (!conspectClusterExpandsInSidebar(cluster)) {
     return null;
   }
-  return onlyTopic.href;
+  const onlyTopic = cluster.topics.length === 1 ? cluster.topics[0] : null;
+  if (onlyTopic) {
+    return onlyTopic.href;
+  }
+  if (
+    (cluster.nestedClusters?.length ?? 0) > 0 &&
+    cluster.topics.length === 0
+  ) {
+    return cluster.href;
+  }
+  return null;
+}
+
+function navigateMultiTopicClusterFromHub(
+  trackId: TrackId,
+  searching: boolean,
+  patchFold: ReturnType<typeof useScopedSidebarFold>["patchFold"],
+  subjectPath: string,
+  foldKey: string,
+  cluster: NavCluster,
+  navCommittedPath: string,
+  goToPath: (pathname: string) => void,
+  onNavigate: (() => void) | undefined,
+): boolean {
+  if (
+    !clusterHasMultiTopicChildren(cluster) ||
+    isTitleTwinDedicatedCluster(cluster)
+  ) {
+    return false;
+  }
+  const drillHref = multiTopicClusterDrillHref(cluster);
+  if (isActiveHref(navCommittedPath, drillHref)) {
+    return false;
+  }
+  if (!searching) {
+    patchFold(trackId, {
+      subjectHref: subjectPath,
+      clusterKey: foldKey,
+      topicHref: null,
+    });
+  }
+  navigateHandbook(drillHref, navCommittedPath, goToPath);
+  closeNavSoon(
+    onNavigate,
+    conspectClusterExpandsInSidebar(cluster) ||
+      (cluster.nestedClusters?.length ?? 0) > 0,
+  );
+  return true;
 }
 
 function openClusterNavigateInSidebar(
@@ -253,29 +326,79 @@ function openClusterNavigateInSidebar(
   onNavigate: (() => void) | undefined,
 ): void {
   event.preventDefault();
-  const topicHref = clusterSidebarTopicHref(cluster);
+  const drillHref =
+    cluster.topics.length > 1 && !isTitleTwinDedicatedCluster(cluster)
+      ? multiTopicClusterDrillHref(cluster)
+      : navigateHref;
   if (!searching) {
     patchFold(trackId, {
       clusterKey: foldKey,
-      ...(topicHref ? { topicHref } : {}),
+      topicHref: null,
     });
   }
-  followHandbookHref(navigateHref, pathname, goToPath);
-  closeNavSoon(onNavigate, cluster.topics.length > 0 || topicHref !== null);
+  navigateHandbook(drillHref, pathname, goToPath);
+  closeNavSoon(
+    onNavigate,
+    cluster.topics.length > 0 || (cluster.nestedClusters?.length ?? 0) > 0,
+  );
+}
+
+function conceptGroupClusterKey(
+  cluster: NavCluster,
+  subjectPath: string,
+  sectionId: NavRootSectionId,
+  trackId: TrackId,
+): string {
+  const navigateHref = clusterNavigateHref(
+    cluster,
+    sectionId,
+    subjectPath,
+    trackId,
+  );
+  const topicPath = splitHref(navigateHref).pathname || subjectPath;
+  return isConceptGroupSectionId(cluster.id)
+    ? clusterKey(topicPath, cluster.id)
+    : clusterKey(subjectPath, cluster.id);
+}
+
+function clusterHashMatchesRow(
+  clusterId: string,
+  activeConceptId: string,
+): boolean {
+  return activeConceptId.length > 0 && activeConceptId === clusterId;
+}
+
+/** Markdown `##` groups share the topic URL — pathname match alone must not pin the row. */
+function clusterTopicPathPinsRow(
+  cluster: NavCluster,
+  topicMatchesPath: boolean,
+  onHub: boolean,
+  hubSingleTopic: boolean,
+  onHubIndex: boolean,
+): boolean {
+  if (isConceptGroupSectionId(cluster.id)) {
+    return false;
+  }
+  return topicMatchesPath && !(onHub && hubSingleTopic && onHubIndex);
 }
 
 function nestedClusterFoldMatches(
   cluster: NavCluster,
   subjectPath: string,
+  sectionId: NavRootSectionId,
+  trackId: TrackId,
   openClusterKey: string | null,
   activeConceptId: string,
   onHub: boolean,
+  highlightPathname: string,
 ): boolean {
   return (cluster.nestedClusters ?? []).some((nested) => {
-    const nestedTopicPath = nested.href.split("#")[0] ?? subjectPath;
-    const nestedKey = isConceptGroupSectionId(nested.id)
-      ? clusterKey(nestedTopicPath, nested.id)
-      : clusterKey(subjectPath, nested.id);
+    const nestedKey = conceptGroupClusterKey(
+      nested,
+      subjectPath,
+      sectionId,
+      trackId,
+    );
     if (openClusterKey === nestedKey) {
       return true;
     }
@@ -288,7 +411,7 @@ function nestedClusterFoldMatches(
     }
     return (
       activeConceptId.length > 0 &&
-      clusterHasActiveConcept(nested, activeConceptId)
+      clusterHasActiveConceptOnPath(nested, activeConceptId, highlightPathname)
     );
   });
 }
@@ -368,13 +491,20 @@ export const ConceptLink = memo(function ConceptLink({
   indentClass?: string;
   rowGapClass?: string;
 }) {
-  const { query, mode, pathname, onNavigate, goToPath } = useSidebarChrome();
+  const { query, mode, pathname, committedPathname, onNavigate, goToPath } =
+    useSidebarChrome();
   const { isBookmarked } = useSidebarBookmarks();
   const snippet = conceptBodySnippet(concept, query, mode);
   const bookmarked = isBookmarked(topicHref, concept.id);
   return (
     <a
-      href={conceptHref(topicHref, concept.id)}
+      href={conceptHref(
+        topicHref,
+        concept.id,
+        concept.group != null && concept.group.trim()
+          ? conceptGroupSectionDomId(concept.group)
+          : "",
+      )}
       data-concept-id={concept.id}
       data-nav-path={onPath ? "true" : undefined}
       data-search-hit={isFirstConcept ? "true" : undefined}
@@ -384,7 +514,11 @@ export const ConceptLink = memo(function ConceptLink({
         navigateHandbookConcept({
           topicHref,
           conceptId: concept.id,
-          committedPathname: pathname,
+          sectionId:
+            concept.group != null && concept.group.trim()
+              ? conceptGroupSectionDomId(concept.group)
+              : undefined,
+          committedPathname: committedPathname || pathname,
           goToPath,
           onNavigate,
           scroll: false,
@@ -499,48 +633,62 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
       : conceptIndentBelowGroupHeader(indentClass);
   /** Step 1 under track rail — match `SubjectRow` surface (`rowClass`), not nested `pl-4` tier. */
   const trackRailStepOne = indentClass === NAV_SUBJECT_CHILD_INDENT;
-  const { query, pathname, searching, first, goToPath, onNavigate } =
-    useSidebarChrome();
-  const { highlightPathname, stackPathPins, routeTrackId } = useSidebarHighlight();
+  const {
+    query,
+    pathname,
+    committedPathname,
+    searching,
+    first,
+    goToPath,
+    onNavigate,
+  } = useSidebarChrome();
+  const { highlightPathname, stackPathPins, routeTrackId } =
+    useSidebarHighlight();
   const { fold, patchFold } = useScopedSidebarFold();
   const { activeConceptId } = useSidebarActive();
   const topicPath = topic.href.split("#")[0] ?? topic.href;
   const sectionId = conceptGroupSectionDomId(groupLabel);
   const navigateHref = `${topicPath}#${sectionId}`;
   const key = clusterKey(topicPath, sectionId);
-  const { clusterKey: openClusterKey, topicHref: openTopicHref } = fold(trackId);
+  const { clusterKey: openClusterKey, topicHref: openTopicHref } =
+    fold(trackId);
   const childConceptActive =
     !searching &&
+    isActiveHref(highlightPathname, topicPath) &&
     navConceptListHasActiveId(concepts, activeConceptId);
+  const onTopicCommitted =
+    isActiveHref(committedPathname, topicPath) ||
+    navTopicTreeContainsHref(topic, committedPathname) ||
+    childConceptActive;
   const topicPageActive =
     isActiveHref(highlightPathname, topicPath) ||
     navTopicTreeContainsHref(topic, highlightPathname) ||
-    (!searching && openTopicHrefMatches(openTopicHref, topic.href)) ||
+    (!searching &&
+      isActiveHref(highlightPathname, topicPath) &&
+      openTopicHrefMatches(openTopicHref, topic.href)) ||
     childConceptActive;
-  const onTopic = topicPageActive;
+  const onTopic = onTopicCommitted;
+  /** SQL (etc.) topic fold open on subject hub — committed URL still on hub. */
   const hubDrillingTopic =
-    !onTopic &&
     !searching &&
-    openTopicHrefMatches(openTopicHref, topic.href);
+    openTopicHrefMatches(openTopicHref, topic.href) &&
+    !isActiveHref(committedPathname, topicPath);
   const groupHashActive = onTopic && activeConceptId === sectionId;
   const groupFoldOpen = !searching && openClusterKey === key;
   const groupBodyOpen =
-    searching ||
-    groupFoldOpen ||
-    groupHashActive ||
-    childConceptActive;
+    searching || groupFoldOpen || groupHashActive || childConceptActive;
   const isHitCluster =
     first?.pathname === topicPath && first.hash === `#${sectionId}`;
-  const onPath =
-    !searching &&
-    (groupHashActive || childConceptActive || groupFoldOpen);
+  const onPath = !searching && (groupHashActive || childConceptActive);
   const groupAncestorActive =
-    isHitCluster ||
-    groupHashActive ||
-    groupFoldOpen ||
-    childConceptActive ||
-    (!searching && groupBodyOpen);
-  const pinPath = navPathPinned(onPath, groupHashActive, stackPathPins);
+    isHitCluster || groupHashActive || childConceptActive;
+  const pinPath = navPathPinnedForTrack(
+    trackId,
+    routeTrackId,
+    onPath,
+    groupHashActive,
+    stackPathPins,
+  );
   /** Markdown / Q&A section folds — one row kind for Conspect and Interviews. */
   const sectionNavKind = "concept-group";
 
@@ -556,11 +704,20 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
         data-nav-pin={pinPath ? sectionNavKind : undefined}
         onClick={(event) => {
           pinNavForHref(event.currentTarget, pathname, navigateHref);
-          if (onTopic || hubDrillingTopic) {
+          if (hubDrillingTopic) {
+            event.preventDefault();
+            if (!searching) {
+              patchFold(trackId, { clusterKey: key, topicHref: topic.href });
+            }
+            navigateHandbook(navigateHref, committedPathname, goToPath);
+            closeNavSoon(onNavigate, true);
+            return;
+          }
+          if (onTopic) {
             event.preventDefault();
             const hashFragment = `#${sectionId}`;
             const sameHash = window.location.hash === hashFragment;
-            const click = topicPageClusterFoldClick(
+            const click = topicPageConceptGroupClick(
               openClusterKey,
               key,
               hashFragment,
@@ -575,10 +732,10 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
               });
             }
             applyConceptGroupFoldHash(
-              pathname,
+              committedPathname,
               click,
               concepts.length > 0,
-              hubDrillingTopic,
+              false,
               Boolean(topic.hideSidebarConcepts),
             );
             return;
@@ -589,7 +746,7 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
           if (!searching) {
             patchFold(trackId, { clusterKey: key, topicHref: topic.href });
           }
-          followHandbookHref(navigateHref, pathname, goToPath);
+          navigateHandbook(navigateHref, committedPathname, goToPath);
           closeNavSoon(onNavigate, concepts.length > 0);
         }}
         data-search-hit={isHitCluster ? "true" : undefined}
@@ -624,15 +781,20 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
           text={conceptGroupDisplayLabel(groupLabel)}
           query={query}
           marker
-            open={groupBodyOpen}
-          />
+          open={groupBodyOpen}
+        />
         <span className="mt-0.5 shrink-0">
           <NavChevron open={groupBodyOpen} large />
         </span>
       </Link>
-      <NavFold open={groupBodyOpen} instant={searching} unbox>
+      <NavFold
+        open={groupBodyOpen}
+        instant={navFoldInstant(searching, stackPathPins)}
+        unbox
+      >
         <ul className="contents">
           <ConceptFlatLinks
+            trackId={trackId}
             topic={topic}
             concepts={concepts}
             indentClass={leafIndent}
@@ -645,18 +807,21 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
 });
 
 function ConceptFlatLinks({
+  trackId,
   topic,
   concepts,
   indentClass = NAV_NEST_STEP_3,
   ancestorTitle,
 }: {
+  trackId: TrackId;
   topic: NavTopic;
   concepts: readonly NavConcept[];
   indentClass?: string;
   ancestorTitle?: string;
 }) {
   const { first, searching } = useSidebarChrome();
-  const { highlightPathname, stackPathPins, routeTrackId } = useSidebarHighlight();
+  const { highlightPathname, stackPathPins, routeTrackId } =
+    useSidebarHighlight();
   const { activeConceptId } = useSidebarActive();
   const visible = concepts.filter(
     (concept) =>
@@ -679,7 +844,13 @@ function ConceptFlatLinks({
           isActiveHref(first.pathname, topic.href) &&
           first.hash === `#${concept.id}`;
         const onPath = conceptActive && !searching;
-        const pinPath = navPathPinned(onPath, true, stackPathPins);
+        const pinPath = navPathPinnedForTrack(
+          trackId,
+          routeTrackId,
+          onPath,
+          true,
+          stackPathPins,
+        );
         return (
           <li key={concept.id} className="contents">
             <ConceptLink
@@ -732,6 +903,7 @@ function ConceptItems({
   if (searching) {
     return (
       <ConceptFlatLinks
+        trackId={trackId}
         topic={topic}
         concepts={concepts}
         indentClass={flatListIndent}
@@ -748,6 +920,7 @@ function ConceptItems({
   if (groups.length === 0) {
     return (
       <ConceptFlatLinks
+        trackId={trackId}
         topic={topic}
         concepts={concepts}
         indentClass={flatListIndent}
@@ -760,6 +933,7 @@ function ConceptItems({
     <>
       {ungrouped.length > 0 ? (
         <ConceptFlatLinks
+          trackId={trackId}
           topic={topic}
           concepts={ungrouped}
           indentClass={groupIndent}
@@ -850,6 +1024,7 @@ function SectionClusterNav({
               cluster.topics.length === 1 ? cluster.title : topic.title
             }
             navId={cluster.topics.length === 1 ? cluster.id : topic.slug}
+            clusterHubIndexTopic={navClusterHubIndexTopic(cluster, topic)}
             {...nestedTopicRowProps(index, rowGapClass)}
           />
         ))}
@@ -998,6 +1173,7 @@ export const TopicRow = memo(function TopicRow({
   nestIndentClass,
   displayTitle,
   rowGapClass = "",
+  clusterHubIndexTopic = false,
 }: {
   trackId: TrackId;
   topic: NavTopic;
@@ -1017,11 +1193,25 @@ export const TopicRow = memo(function TopicRow({
   displayTitle?: string;
   /** Optional spacing class (nested section topics). */
   rowGapClass?: string;
+  /**
+   * Multi-topic cluster index topic (same URL as cluster hub) — parent cluster row
+   * owns the active pill on the index route without a concept hash.
+   */
+  clusterHubIndexTopic?: boolean;
 }) {
-  const { query, mode, pathname, searching, first, onNavigate, goToPath } =
-    useSidebarChrome();
+  const {
+    query,
+    mode,
+    pathname,
+    committedPathname,
+    searching,
+    first,
+    onNavigate,
+    goToPath,
+  } = useSidebarChrome();
   const mobileNavOpen = useHandbookMobileNavOpen();
-  const { highlightPathname, stackPathPins, routeTrackId } = useSidebarHighlight();
+  const { highlightPathname, stackPathPins, routeTrackId } =
+    useSidebarHighlight();
   const { activeConceptId } = useSidebarActive();
   const { fold, patchFold } = useScopedSidebarFold();
   const { topicHref: openTopicHref, clusterKey: openClusterKey } =
@@ -1036,11 +1226,6 @@ export const TopicRow = memo(function TopicRow({
     Boolean(navId) &&
     navHrefHash.length > 0 &&
     pathname === navHrefPath;
-  const onConspectClusterTopicPage =
-    navKind === "cluster" &&
-    Boolean(navId) &&
-    navHrefHash.length === 0 &&
-    pathname === navHrefPath;
   const hubClusterKey =
     onSubjectHub && navId ? clusterKey(navHrefPath, navId) : null;
   const navTopic = navTopicWithLiveConcepts(
@@ -1048,6 +1233,12 @@ export const TopicRow = memo(function TopicRow({
     pathname === topic.href || onSubjectHub ? pathname : navHrefPath,
     topicNavConcepts,
   );
+  const onConspectClusterTopicPage =
+    navKind === "cluster" &&
+    Boolean(navId) &&
+    navHrefHash.length === 0 &&
+    (isActiveHref(pathname, navHrefPath) ||
+      navTopicTreeContainsHref(navTopic, pathname));
   const nestedTopics = topic.nestedTopics ?? [];
   const hasNestedTopics = nestedTopics.length > 0;
   const nestedOnPath =
@@ -1057,18 +1248,23 @@ export const TopicRow = memo(function TopicRow({
     hasNestedTopics &&
     nestedTopics.some((nested) => openTopicHref === nested.href);
   const hubClusterActive = onSubjectHub && activeConceptId === navId;
+  const hubSectionCluster = {
+    id: navId ?? "",
+    title: topic.title,
+    href: navHref,
+    topics: [navTopic],
+  };
   const hubConceptActive =
     (onSubjectHub || onConspectClusterTopicPage) &&
     Boolean(navId) &&
-    clusterHasActiveConcept(
-      {
-        id: navId ?? "",
-        title: topic.title,
-        href: navHref,
-        topics: [navTopic],
-      },
-      activeConceptId,
-    );
+    activeConceptId.length > 0 &&
+    (onSubjectHub
+      ? clusterHasActiveConcept(hubSectionCluster, activeConceptId)
+      : clusterHasActiveConceptOnPath(
+          hubSectionCluster,
+          activeConceptId,
+          highlightPathname,
+        ));
   const hubClusterOpen = Boolean(
     hubClusterKey && openClusterKey === hubClusterKey,
   );
@@ -1077,9 +1273,17 @@ export const TopicRow = memo(function TopicRow({
     navKind === "cluster" &&
     isActiveHref(highlightPathname, topic.href) &&
     navHrefHash.length > 0;
+  const onTopicPage =
+    isActiveHref(highlightPathname, navTopic.href) ||
+    isActiveHref(highlightPathname, topic.href) ||
+    navTopicTreeContainsHref(navTopic, highlightPathname);
+  const clusterHubIndexAtLeaf =
+    clusterHubIndexTopic &&
+    activeConceptId.length === 0 &&
+    isActiveHref(highlightPathname, navTopic.href);
   const active = isSubjectHubSectionRow
     ? hubClusterActive || hubConceptActive
-    : isActiveHref(highlightPathname, topic.href) ||
+    : (!clusterHubIndexAtLeaf && isActiveHref(highlightPathname, topic.href)) ||
       hubClusterActive ||
       hubConceptActive;
   const isHitTopic =
@@ -1116,10 +1320,10 @@ export const TopicRow = memo(function TopicRow({
     (onSubjectHub && showConceptNav);
   const showLoneNested =
     hasNestedTopics && nestedTopics.length === 1 && !showConceptNav;
-  const onTopicPage =
-    isActiveHref(highlightPathname, navTopic.href) ||
-    isActiveHref(highlightPathname, topic.href) ||
-    navTopicTreeContainsHref(navTopic, highlightPathname);
+  const topicOnScopePage =
+    onSubjectHub ||
+    onConspectClusterTopicPage ||
+    (onTopicPage && !clusterHubIndexAtLeaf);
   const topicScopeActive =
     onTopicPage ||
     (!searching && openTopicHrefMatches(openTopicHref, navTopic.href));
@@ -1127,9 +1331,11 @@ export const TopicRow = memo(function TopicRow({
     navTopic.href,
     sidebarConcepts,
     openClusterKey,
+    sectionId,
   );
   const childConceptActive =
     !searching &&
+    topicOnScopePage &&
     topicHasActiveSectionOrConcept(sidebarConcepts, activeConceptId);
   /** Intro concept groups share `topic.href` with the subject hub URL — never key off `openTopicHref` alone. */
   const topicFoldOpen = onSubjectHub
@@ -1138,52 +1344,63 @@ export const TopicRow = memo(function TopicRow({
       hubConceptActive ||
       nestedOpen ||
       nestedOnPath ||
-      (showTopicFold &&
-        openTopicHrefMatches(openTopicHref, navTopic.href))
-    : openTopicHrefMatches(openTopicHref, navTopic.href) ||
+      (showTopicFold && openTopicHrefMatches(openTopicHref, navTopic.href))
+    : isActiveHref(committedPathname, navTopic.href) ||
+      openTopicHrefMatches(openTopicHref, navTopic.href) ||
       topicGroupOpen ||
       nestedOpen ||
       nestedOnPath ||
       hubClusterOpen ||
       hubConceptActive ||
       (onConspectClusterTopicPage && hubConceptActive) ||
+      childConceptActive ||
       shouldOpenInterviewTopicFold(
         sectionId,
         navTopic,
         onTopicPage,
         childConceptActive,
       );
-  const topicDrillOpen =
-    !searching && showTopicFold && topicFoldOpen;
+  const topicDrillOpen = !searching && showTopicFold && topicFoldOpen;
+  const topicDrillFocused = topicDrillOpen && topicOnScopePage;
   const topicOpen = hideTitle
     ? showConceptNav
     : searching
       ? showConceptNav || hasNestedTopics
       : (showTopicFold && topicFoldOpen) ||
+        (onTopicPage &&
+          hasConceptGroups &&
+          (topicFoldOpen || topicGroupOpen || childConceptActive)) ||
         (onSubjectHub && (hubClusterOpen || hubConceptActive));
   const topicRowFocused = navTopicRowFocusedHighlight(
     isHitTopic,
-    active || childConceptActive || topicScopeActive,
-    topicDrillOpen,
+    active || childConceptActive || (topicScopeActive && topicOnScopePage),
+    topicDrillFocused,
   );
   const topicAncestorActive =
     topicRowFocused ||
     hubConceptActive ||
     childConceptActive ||
-    (topicScopeActive && activeConceptId.length > 0);
+    (topicScopeActive &&
+      activeConceptId.length > 0 &&
+      (topicOnScopePage || childConceptActive));
   const topicFoldHighlighted =
     topicAncestorActive ||
-    topicGroupOpen ||
-    (!searching && showTopicFold && (topicFoldOpen || topicOpen));
+    (topicGroupOpen && topicOnScopePage) ||
+    (!searching &&
+      showTopicFold &&
+      (topicFoldOpen || topicOpen) &&
+      topicOnScopePage);
   const onPath =
     !searching &&
     (active ||
       nestedOnPath ||
       hubConceptActive ||
       hubClusterOpen ||
-      topicDrillOpen ||
+      topicDrillFocused ||
       childConceptActive ||
-      (topicScopeActive && activeConceptId.length > 0));
+      (topicScopeActive &&
+        activeConceptId.length > 0 &&
+        (topicOnScopePage || childConceptActive)));
   const mobileLeaf = topicIsMobileNavLeaf(
     active,
     highlightPathname,
@@ -1191,15 +1408,19 @@ export const TopicRow = memo(function TopicRow({
     activeConceptId,
     nestedOnPath,
   );
-  const pinPath = navPathPinned(onPath, mobileLeaf, stackPathPins);
+  const pinPath = navPathPinnedForTrack(
+    trackId,
+    routeTrackId,
+    onPath,
+    mobileLeaf,
+    stackPathPins,
+  );
   const topicBookmarked = isBookmarked(navTopic.href);
   /** Right-edge alignment for compact leaves — spacer only, no fake expand affordance. */
   const compactLeafChevronSpacer = compact && !showTopicFold;
   // Flatten sticky headers into the track list so nested containing blocks cannot
   // drag Core/Structure above Frontend/HTML while siblings scroll.
-  const indent = compact
-    ? (nestIndentClass ?? NAV_SUBJECT_CHILD_INDENT)
-    : "";
+  const indent = compact ? (nestIndentClass ?? NAV_SUBJECT_CHILD_INDENT) : "";
   const conceptTreeIndents = navConceptTreeIndents(indent, {
     firstRowUnderTrackRail: hideTitle,
   });
@@ -1264,6 +1485,17 @@ export const TopicRow = memo(function TopicRow({
             event.preventDefault();
             pinNavForHref(event.currentTarget, pathname, navHref);
             const key = hubClusterKey!;
+            if (
+              !isConceptGroupSectionId(navId) &&
+              isConceptGroupSectionId(activeConceptId)
+            ) {
+              const hashFragment = `#${navId}`;
+              if (!searching) {
+                patchFold(trackId, { clusterKey: key, topicHref: null });
+              }
+              applySidebarClusterFoldHash(pathname, hashFragment);
+              return;
+            }
             const hashFragment = `#${navId}`;
             const sameHash = window.location.hash === hashFragment;
             const click = subjectHubClusterFoldClick(
@@ -1327,7 +1559,7 @@ export const TopicRow = memo(function TopicRow({
           patchFold(trackId, {
             topicHref: showTopicFold ? topic.href : null,
           });
-          followHandbookHref(topic.href, pathname, goToPath);
+          navigateHandbook(topic.href, pathname, goToPath);
           closeNavSoon(onNavigate, showTopicFold);
         }}
         data-search-hit={isFirstTopic ? "true" : undefined}
@@ -1369,7 +1601,7 @@ export const TopicRow = memo(function TopicRow({
       </Link>
       <NavFold
         open={showLoneNested || (topicOpen && showTopicFold)}
-        instant={searching}
+        instant={navFoldInstant(searching, stackPathPins)}
         unbox
       >
         <ul className="contents">
@@ -1403,14 +1635,21 @@ export const TopicRow = memo(function TopicRow({
 
 export const ClusterRow = memo(function ClusterRow({
   trackId,
+  trackHref,
   subjectHref: subjectPath,
+  subjectSlug,
+  subjectClusters,
   cluster,
   hubFoldExclusive = false,
   leafInSidebar = false,
   nestIndentClass,
 }: {
   trackId: TrackId;
+  /** Track hub href — desktop path rules (e.g. no expand on `/backend` only). */
+  trackHref?: string;
   subjectHref: string;
+  subjectSlug?: string;
+  subjectClusters?: readonly NavCluster[];
   cluster: NavCluster;
   /** Handbook clusters that share the subject hub with collapsible sections. */
   hubFoldExclusive?: boolean;
@@ -1419,36 +1658,55 @@ export const ClusterRow = memo(function ClusterRow({
   /** Override nest step when this cluster is nested under another cluster row. */
   nestIndentClass?: string;
 }) {
-  const { query, mode, pathname, searching, first, goToPath, onNavigate } =
-    useSidebarChrome();
-  const { highlightPathname, stackPathPins, routeTrackId } = useSidebarHighlight();
+  const {
+    query,
+    mode,
+    pathname,
+    committedPathname,
+    searching,
+    first,
+    goToPath,
+    onNavigate,
+  } = useSidebarChrome();
+  const navCommittedPath =
+    committedPathname ||
+    (typeof window !== "undefined" ? window.location.pathname : "/");
+  const { highlightPathname, stackPathPins, routeTrackId, syncRevision } =
+    useSidebarHighlight();
+  void syncRevision;
   const { fold, patchFold } = useScopedSidebarFold();
   const sectionId = useSidebarFoldScope();
   const { clusterKey: openClusterKey } = fold(trackId);
-  const { activeConceptId } = useSidebarActive();
+  const { activeConceptId, syncRevision: activeSyncRevision } =
+    useSidebarActive();
+  void activeSyncRevision;
   const topicNavConcepts = useTopicNavConcepts();
   const onlyTopic = cluster.topics.length === 1 ? cluster.topics[0] : null;
-  const navigateHref = clusterNavigateHref(
-    cluster,
-    sectionId,
-    subjectPath,
-    trackId,
-  );
+  const titleTwinDedicatedClusterEarly = isTitleTwinDedicatedCluster(cluster);
+  const multiTopicCatalogClusterEarly =
+    clusterHasMultiTopicChildren(cluster) && !titleTwinDedicatedClusterEarly;
+  const navigateHref = multiTopicCatalogClusterEarly
+    ? multiTopicClusterDrillHref(cluster)
+    : clusterNavigateHref(cluster, sectionId, subjectPath, trackId);
   const hubSingleTopic = onlyTopic !== null && onlyTopic.href === subjectPath;
   const singleTopicAsTopicRow =
     onlyTopic && cluster.id === onlyTopic.slug && !hubSingleTopic;
   const hasNestedGroups = (cluster.nestedClusters?.length ?? 0) > 0;
   const foldTopicUnderCluster =
+    !isConceptGroupSectionId(cluster.id) &&
     !hasNestedGroups &&
     onlyTopic !== null &&
     !singleTopicAsTopicRow &&
     (hubSingleTopic || areRedundantNavTitles(cluster.title, onlyTopic.title));
 
-  const conspectSingleTopicExpand = conspectSingleTopicClusterExpandsInSidebar(
-    cluster,
-  );
+  const conspectSingleTopicExpand =
+    conspectSingleTopicClusterExpandsInSidebar(cluster);
   const clusterLeafMode =
-    leafInSidebar && !searching && !conspectSingleTopicExpand;
+    leafInSidebar &&
+    !searching &&
+    !conspectSingleTopicExpand &&
+    !hasNestedGroups &&
+    !clusterHasMultiTopicChildren(cluster);
   const clusterNestIndent =
     nestIndentClass ?? clusterRowNestIndent(navigateHref, subjectPath);
 
@@ -1456,10 +1714,11 @@ export const ClusterRow = memo(function ClusterRow({
     if (hasNestedGroups) {
       return (
         <>
-          {cluster.nestedClusters?.map((nested) => (
+          {cluster.nestedClusters?.map((nested, nestedIndex) => (
             <ClusterRow
-              key={nested.id}
+              key={`${cluster.id}:${nested.href}:${nestedIndex}`}
               trackId={trackId}
+              trackHref={trackHref}
               subjectHref={subjectPath}
               cluster={nested}
               leafInSidebar
@@ -1473,10 +1732,18 @@ export const ClusterRow = memo(function ClusterRow({
     const active = onHub && activeConceptId === cluster.id;
     const hubConceptActive =
       activeConceptId.length > 0 &&
-      clusterHasActiveConcept(cluster, activeConceptId);
-    const topicMatchesPath = cluster.topics.some((topic) =>
-      navTopicTreeContainsHref(topic, highlightPathname),
-    );
+      (onHub
+        ? clusterHasActiveConcept(cluster, activeConceptId)
+        : clusterHasActiveConceptOnPath(
+            cluster,
+            activeConceptId,
+            highlightPathname,
+          ));
+    const topicMatchesPath =
+      isActiveHref(highlightPathname, navigateHref) ||
+      cluster.topics.some((topic) =>
+        navTopicTreeContainsHref(topic, highlightPathname),
+      );
     const isHitCluster =
       first?.pathname === subjectPath && first.hash === `#${cluster.id}`;
     const key = clusterKey(subjectPath, cluster.id);
@@ -1508,13 +1775,27 @@ export const ClusterRow = memo(function ClusterRow({
       (active || hubConceptActive || openClusterKey === key);
     const hubClusterFoldOpen =
       !searching &&
-      (showHubSectionConcepts
-        ? sectionConceptsOpen
-        : openClusterKey === key);
+      (showHubSectionConcepts ? sectionConceptsOpen : openClusterKey === key);
     const onPath =
       !searching &&
       (active || hubConceptActive || topicMatchesPath || hubClusterFoldOpen);
-    const pinPath = navPathPinned(onPath, active, stackPathPins);
+    const pinPath = navPathPinnedForTrack(
+      trackId,
+      routeTrackId,
+      onPath,
+      active,
+      stackPathPins,
+    );
+    const clusterLeafOpen = showHubSectionConcepts
+      ? sectionConceptsOpen
+      : hubClusterFoldOpen;
+    const clusterSubjectHubMobileHighlight =
+      navClusterSubjectHubMobileHighlight(
+        onHub,
+        clusterLeafOpen,
+        onPath,
+        stackPathPins,
+      );
 
     return (
       <li className="contents">
@@ -1530,6 +1811,21 @@ export const ClusterRow = memo(function ClusterRow({
             pinNavForHref(event.currentTarget, pathname, navigateHref);
             if (onHub) {
               event.preventDefault();
+              if (
+                navigateMultiTopicClusterFromHub(
+                  trackId,
+                  searching,
+                  patchFold,
+                  subjectPath,
+                  key,
+                  cluster,
+                  pathname,
+                  goToPath,
+                  onNavigate,
+                )
+              ) {
+                return;
+              }
               const hashFragment = `#${cluster.id}`;
               const sameHash = window.location.hash === hashFragment;
               const click = subjectHubClusterFoldClick(
@@ -1567,7 +1863,7 @@ export const ClusterRow = memo(function ClusterRow({
               return;
             }
             patchFold(trackId, { clusterKey: key });
-            queueHandbookHref(navigateHref);
+            queueHandbookNavigate(navigateHref);
             closeNavSoon(
               onNavigate,
               conspectClusterExpandsInSidebar(cluster) ||
@@ -1583,7 +1879,10 @@ export const ClusterRow = memo(function ClusterRow({
             navPathHighlightedForTrack(
               trackId,
               routeTrackId,
-              isHitCluster || active || hubClusterFoldOpen,
+              isHitCluster ||
+                active ||
+                hubClusterFoldOpen ||
+                clusterSubjectHubMobileHighlight,
               onPath,
               stackPathPins,
             ),
@@ -1608,7 +1907,11 @@ export const ClusterRow = memo(function ClusterRow({
           ) : null}
         </Link>
         {showHubSectionConcepts && hubTopicNav ? (
-          <NavFold open={sectionConceptsOpen} instant={searching} unbox>
+          <NavFold
+            open={sectionConceptsOpen}
+            instant={navFoldInstant(searching, stackPathPins)}
+            unbox
+          >
             <ul className="contents">
               <TopicConceptNav
                 trackId={trackId}
@@ -1657,29 +1960,53 @@ export const ClusterRow = memo(function ClusterRow({
     );
   }
 
-  const conceptGroupTopicPath = cluster.href.split("#")[0] ?? subjectPath;
-  const key = isConceptGroupSectionId(cluster.id)
-    ? clusterKey(conceptGroupTopicPath, cluster.id)
-    : clusterKey(subjectPath, cluster.id);
-  const onHub = isActiveHref(pathname, subjectPath);
+  const conceptGroupTopicPath = splitHref(navigateHref).pathname || subjectPath;
+  const key = conceptGroupClusterKey(cluster, subjectPath, sectionId, trackId);
+  /** Prefer committed path; fall back to window when soft-nav lags behind a hub fold click. */
+  const onHub =
+    isActiveHref(navCommittedPath, subjectPath) ||
+    (typeof window !== "undefined" &&
+      isActiveHref(window.location.pathname, subjectPath));
+  const titleTwinDedicatedCluster = isTitleTwinDedicatedCluster(cluster);
+  const clusterTargetPath = titleTwinClusterTargetPath(
+    navigateHref,
+    subjectPath,
+  );
   const onTopicPage =
     isConceptGroupSectionId(cluster.id) &&
     (isActiveHref(pathname, conceptGroupTopicPath) ||
-      cluster.topics.some((topic) => navTopicTreeContainsHref(topic, pathname)));
-  const active = onHub && activeConceptId === cluster.id;
+      cluster.topics.some((topic) =>
+        navTopicTreeContainsHref(topic, pathname),
+      ));
+  const topicMatchesPath =
+    isActiveHref(highlightPathname, navigateHref) ||
+    cluster.topics.some((topic) =>
+      navTopicTreeContainsHref(topic, highlightPathname),
+    );
+  const hashMatchesCluster = clusterHashMatchesRow(cluster.id, activeConceptId);
+  const active =
+    (onHub && hashMatchesCluster) || (onTopicPage && hashMatchesCluster);
+  const topicPathOpensCluster =
+    !isConceptGroupSectionId(cluster.id) && topicMatchesPath;
   const hubConceptActive =
-    onHub &&
     activeConceptId.length > 0 &&
-    clusterHasActiveConcept(cluster, activeConceptId);
+    (onHub
+      ? clusterHasActiveConcept(cluster, activeConceptId)
+      : (onTopicPage || topicMatchesPath) &&
+        clusterHasActiveConceptOnPath(
+          cluster,
+          activeConceptId,
+          highlightPathname,
+        ));
   const nestedClusterFoldOpen = nestedClusterFoldMatches(
     cluster,
     subjectPath,
+    sectionId,
+    trackId,
     openClusterKey,
     activeConceptId,
     onHub,
-  );
-  const topicMatchesPath = cluster.topics.some((topic) =>
-    navTopicTreeContainsHref(topic, highlightPathname),
+    highlightPathname,
   );
   const clusterFoldOpen = !searching && openClusterKey === key;
   const clusterToggleOpen = clusterRowToggleOpen(openClusterKey, key, {
@@ -1688,28 +2015,104 @@ export const ClusterRow = memo(function ClusterRow({
     nestedClusterFoldOpen,
     clusterDomId: cluster.id,
   });
-  const clusterOpen =
-    searching ||
-    clusterFoldOpen ||
-    active ||
-    nestedClusterFoldOpen ||
-    topicMatchesPath ||
-    (isConceptGroupSectionId(cluster.id) && hubConceptActive) ||
-    (!searching &&
-      hubConceptActive &&
-      (!hubFoldExclusive || openClusterKey === null || openClusterKey === key));
+  const onHubIndex = onHub && activeConceptId.length === 0;
+  const topicPathPinsRow = clusterTopicPathPinsRow(
+    cluster,
+    topicMatchesPath,
+    onHub,
+    hubSingleTopic,
+    onHubIndex,
+  );
+  const topicPageClusterUserOpen = topicPageClusterFoldExpanded(
+    topicPathOpensCluster,
+    clusterFoldOpen,
+    nestedClusterFoldOpen,
+  );
+  const multiTopicCatalogCluster =
+    clusterHasMultiTopicChildren(cluster) && !titleTwinDedicatedCluster;
+  /** NoSQL-style: keep child topics visible while any cluster topic is on the path. */
+  const pinMultiTopicChildList = multiTopicCatalogCluster && topicPathPinsRow;
+  const pathMayExpandClusterFold =
+    trackHref === undefined
+      ? true
+      : navFoldExpandFromPath(
+          stackPathPins,
+          trackId,
+          routeTrackId,
+          highlightPathname,
+          trackHref,
+        );
+  const clusterFoldExpanded = clusterNavFoldExpanded({
+    searching,
+    clusterFoldOpen,
+    pathMayExpandClusterFold,
+    active,
+    nestedClusterFoldOpen,
+    topicPageClusterUserOpen,
+    clusterId: cluster.id,
+    hashMatchesCluster,
+    hubConceptActive,
+    hubFoldExclusive,
+    openClusterKey,
+    clusterKey: key,
+  });
+  const clusterOpen = clusterNavFoldOpen(
+    pinMultiTopicChildList,
+    clusterFoldExpanded,
+  );
+  const clusterChevronDisplay = clusterChevronDisplayOpen(
+    pinMultiTopicChildList,
+    clusterOpen,
+    clusterFoldExpanded,
+  );
   const isHitCluster =
     first?.pathname === subjectPath && first.hash === `#${cluster.id}`;
-  const onHubIndex = onHub && activeConceptId.length === 0;
+  const clusterFoldOnPath =
+    clusterFoldOpen &&
+    (onHub || topicMatchesPath || active || hubConceptActive);
   const onPath =
     !searching &&
     (active ||
       hubConceptActive ||
       nestedClusterFoldOpen ||
-      clusterFoldOpen ||
-      (isConceptGroupSectionId(cluster.id) && (hubConceptActive || active)) ||
-      (topicMatchesPath && !(onHub && hubSingleTopic && onHubIndex)));
-  const pinPath = navPathPinned(onPath, active, stackPathPins);
+      topicPageClusterUserOpen ||
+      clusterFoldOnPath ||
+      (isConceptGroupSectionId(cluster.id) &&
+        (hashMatchesCluster ||
+          hubConceptActive ||
+          (onTopicPage &&
+            clusterHasActiveConceptOnPath(
+              cluster,
+              activeConceptId,
+              highlightPathname,
+            )))) ||
+      topicPathPinsRow);
+  const pinPath = navPathPinnedForTrack(
+    trackId,
+    routeTrackId,
+    onPath,
+    active,
+    stackPathPins,
+  );
+  const clusterFoldDrillHighlight = clusterFoldDrillHighlighted({
+    searching,
+    clusterOpen,
+    onHub,
+    clusterFoldOpen,
+    hashMatchesCluster,
+    topicMatchesPath,
+    active,
+    hubConceptActive,
+    nestedClusterFoldOpen,
+    topicPageClusterUserOpen,
+    clusterIsConceptGroupSection: isConceptGroupSectionId(cluster.id),
+  });
+  const clusterSubjectHubMobileHighlight = navClusterSubjectHubMobileHighlight(
+    onHub,
+    clusterOpen,
+    onPath,
+    stackPathPins,
+  );
   const nestedSidebarConceptCount = cluster.topics.reduce(
     (count, topic) => count + topic.concepts.length,
     0,
@@ -1725,10 +2128,120 @@ export const ClusterRow = memo(function ClusterRow({
         data-nav-id={cluster.id}
         data-nav-path={pinPath ? "true" : undefined}
         data-nav-pin={pinPath ? "cluster" : undefined}
+        data-nav-fold={clusterFoldOpen ? "true" : undefined}
         onClick={(event) => {
-          pinNavForHref(event.currentTarget, pathname, navigateHref);
+          pinNavForHref(event.currentTarget, navCommittedPath, navigateHref);
+          if (
+            multiTopicCatalogCluster &&
+            clusterRowOnCatalogTopicPage(
+              cluster,
+              navCommittedPath,
+              clusterTargetPath,
+            )
+          ) {
+            event.preventDefault();
+          }
+          if (
+            !searching &&
+            titleTwinDedicatedCluster &&
+            shouldNavigateToTitleTwinCluster(
+              navCommittedPath,
+              navigateHref,
+              subjectPath,
+            )
+          ) {
+            event.preventDefault();
+            openClusterNavigateInSidebar(
+              event,
+              trackId,
+              searching,
+              patchFold,
+              cluster,
+              key,
+              navigateHref,
+              navCommittedPath,
+              goToPath,
+              onNavigate,
+            );
+            return;
+          }
           if (onHub) {
             event.preventDefault();
+            if (titleTwinDedicatedCluster) {
+              openClusterNavigateInSidebar(
+                event,
+                trackId,
+                searching,
+                patchFold,
+                cluster,
+                key,
+                navigateHref,
+                navCommittedPath,
+                goToPath,
+                onNavigate,
+              );
+              return;
+            }
+            if (
+              navigateMultiTopicClusterFromHub(
+                trackId,
+                searching,
+                patchFold,
+                subjectPath,
+                key,
+                cluster,
+                navCommittedPath,
+                goToPath,
+                onNavigate,
+              )
+            ) {
+              return;
+            }
+            const dedicatedTopicFromHub =
+              !isConceptGroupSectionId(cluster.id) &&
+              !isActiveHref(subjectPath, clusterTargetPath);
+            if (
+              dedicatedTopicFromHub ||
+              !isActiveHref(navCommittedPath, clusterTargetPath)
+            ) {
+              const drillHref = multiTopicCatalogCluster
+                ? multiTopicClusterDrillHref(cluster)
+                : navigateHref;
+              if (!searching) {
+                patchFold(trackId, {
+                  subjectHref: subjectPath,
+                  clusterKey: key,
+                  topicHref: null,
+                });
+              }
+              /** Optimistic path highlight before router commits (avoids grey until reload). */
+              queueHandbookNavigate(drillHref, navCommittedPath);
+              navigateHandbook(drillHref, navCommittedPath, goToPath);
+              closeNavSoon(
+                onNavigate,
+                conspectClusterExpandsInSidebar(cluster) ||
+                  (cluster.nestedClusters?.length ?? 0) > 0,
+              );
+              return;
+            }
+            if (multiTopicCatalogCluster) {
+              return;
+            }
+            const childConceptGroupFocused =
+              !isConceptGroupSectionId(cluster.id) &&
+              isConceptGroupSectionId(activeConceptId);
+            if (childConceptGroupFocused) {
+              const hashFragment = `#${cluster.id}`;
+              const topicHref = clusterSidebarTopicHref(cluster);
+              if (!searching) {
+                patchFold(trackId, {
+                  clusterKey: key,
+                  ...(topicHref ? { topicHref } : {}),
+                });
+              }
+              applySidebarClusterFoldHash(pathname, hashFragment);
+              return;
+            }
             const hashFragment = `#${cluster.id}`;
             const sameHash = window.location.hash === hashFragment;
             const click = subjectHubClusterFoldClick(
@@ -1764,8 +2277,8 @@ export const ClusterRow = memo(function ClusterRow({
             event.preventDefault();
             const hashFragment = `#${cluster.id}`;
             const sameHash = window.location.hash === hashFragment;
-            const groupHashActive = activeConceptId === cluster.id;
-            const click = topicPageClusterFoldClick(
+            const groupHashActive = hashMatchesCluster;
+            const click = topicPageConceptGroupClick(
               openClusterKey,
               key,
               hashFragment,
@@ -1789,8 +2302,136 @@ export const ClusterRow = memo(function ClusterRow({
             );
             return;
           }
+          const onCatalogTopicPage = clusterRowOnCatalogTopicPage(
+            cluster,
+            navCommittedPath,
+            clusterTargetPath,
+          );
+          if (onCatalogTopicPage && !onHub) {
+            event.preventDefault();
+            if (multiTopicCatalogCluster) {
+              return;
+            }
+            const titleTwinOnTopicPage =
+              (cluster.nestedClusters?.length ?? 0) > 0 &&
+              !isConceptGroupSectionId(cluster.id);
+            if (titleTwinOnTopicPage) {
+              event.preventDefault();
+              const onClusterTopic = isActiveHref(
+                navCommittedPath,
+                clusterTargetPath,
+              );
+              const locationHash =
+                typeof window !== "undefined"
+                  ? hashIdFrom(window.location.hash)
+                  : "";
+              if (onClusterTopic) {
+                if (locationHash.length > 0 || activeConceptId.length > 0) {
+                  if (!searching) {
+                    patchFold(trackId, {
+                      subjectHref: subjectPath,
+                      clusterKey: key,
+                      topicHref: navigateHref,
+                    });
+                  }
+                  navigateHandbook(navigateHref, navCommittedPath, goToPath);
+                  return;
+                }
+                if (
+                  persistedClusterFoldOpen(
+                    clusterFoldOpen,
+                    nestedClusterFoldOpen,
+                  )
+                ) {
+                  if (!searching) {
+                    patchFold(trackId, {
+                      clusterKey: null,
+                      topicHref: navigateHref,
+                    });
+                  }
+                  return;
+                }
+              }
+              if (!searching) {
+                patchFold(trackId, {
+                  subjectHref: subjectPath,
+                  clusterKey: key,
+                  topicHref: navigateHref,
+                });
+              }
+              if (!isActiveHref(navCommittedPath, clusterTargetPath)) {
+                navigateHandbook(navigateHref, navCommittedPath, goToPath);
+                closeNavSoon(
+                  onNavigate,
+                  (cluster.nestedClusters?.length ?? 0) > 0,
+                );
+              }
+              return;
+            }
+            const hashFragment = `#${cluster.id}`;
+            const sameHash = window.location.hash === hashFragment;
+            const click = topicPageClusterFoldClick(
+              openClusterKey,
+              key,
+              hashFragment,
+              sameHash,
+              hashMatchesCluster,
+              persistedClusterFoldOpen(clusterFoldOpen, nestedClusterFoldOpen),
+            );
+            const topicHref = multiTopicCatalogCluster
+              ? null
+              : (cluster.topics[0]?.href ?? null);
+            if (!searching) {
+              patchFold(trackId, {
+                clusterKey: click.clusterKey,
+                ...(topicHref && click.clusterKey ? { topicHref } : {}),
+                ...(click.closing ? { topicHref: null } : {}),
+              });
+            }
+            applySidebarClusterFoldHash(
+              pathname,
+              sidebarClusterFoldHashOnClick(
+                navCommittedPath,
+                subjectPath,
+                click.replaceHashWith,
+              ),
+            );
+            return;
+          }
           if (!searching && offHubClusterFoldCollapse(openClusterKey, key)) {
             event.preventDefault();
+            if (
+              titleTwinDedicatedCluster &&
+              shouldNavigateToTitleTwinCluster(
+                navCommittedPath,
+                navigateHref,
+                subjectPath,
+              )
+            ) {
+              openClusterNavigateInSidebar(
+                event,
+                trackId,
+                searching,
+                patchFold,
+                cluster,
+                key,
+                navigateHref,
+                navCommittedPath,
+                goToPath,
+                onNavigate,
+              );
+              return;
+            }
+            const conceptGroupOnThisTopic =
+              isConceptGroupSectionId(cluster.id) &&
+              isActiveHref(navCommittedPath, conceptGroupTopicPath);
+            if (conceptGroupOnThisTopic) {
+              const hashFragment = `#${cluster.id}`;
+              if (window.location.hash !== hashFragment) {
+                replacePathHash(pathname, hashFragment);
+              }
+              return;
+            }
             patchFold(trackId, { clusterKey: null });
             return;
           }
@@ -1802,23 +2443,26 @@ export const ClusterRow = memo(function ClusterRow({
             cluster,
             key,
             navigateHref,
-            pathname,
+            navCommittedPath,
             goToPath,
             onNavigate,
           );
         }}
         data-search-hit={isHitCluster ? "true" : undefined}
         aria-current={active ? "location" : undefined}
-        aria-expanded={clusterOpen}
+        aria-expanded={clusterChevronDisplay}
         className={`${rowClassNested(
           navPathHighlightedForTrack(
             trackId,
             routeTrackId,
             isHitCluster ||
               active ||
-              (!searching && clusterOpen) ||
+              clusterFoldDrillHighlight ||
               hubConceptActive ||
-              (topicMatchesPath && !(onHub && hubSingleTopic && onHubIndex)),
+              topicPathPinsRow ||
+              clusterSubjectHubMobileHighlight ||
+              clusterFoldOpen ||
+              topicMatchesPath,
             onPath,
             stackPathPins,
           ),
@@ -1830,22 +2474,56 @@ export const ClusterRow = memo(function ClusterRow({
           text={cluster.title}
           query={query}
           marker
-          open={clusterOpen}
+          open={clusterChevronDisplay}
         />
         <span className="mt-0.5 shrink-0">
-          <NavChevron open={clusterOpen} large />
+          <NavChevron open={clusterChevronDisplay} large />
         </span>
       </Link>
-      <NavFold open={clusterOpen} instant={searching} unbox>
+      <NavFold
+        open={clusterOpen}
+        keepMounted={pinMultiTopicChildList}
+        instant={navFoldInstant(
+          searching,
+          stackPathPins,
+          multiTopicCatalogCluster || pinMultiTopicChildList,
+        )}
+        unbox
+      >
         {(() => {
           const multiTopicChildList =
             !hasNestedGroups && clusterHasMultiTopicChildren(cluster);
-          const topicRows = hasNestedGroups ? (
-            cluster.nestedClusters?.map((nested) => (
-              <ClusterRow
-                key={nested.id}
+          const titleTwinFlatList =
+            hasNestedGroups &&
+            isTitleTwinDedicatedCluster(cluster) &&
+            subjectSlug &&
+            subjectClusters;
+          const topicRows = titleTwinFlatList ? (
+            titleTwinChildLinksForCluster(
+              cluster,
+              subjectSlug,
+              subjectClusters,
+            ).map((link, index) => (
+              <TopicRow
+                key={link.key}
                 trackId={trackId}
+                topic={navTopicStubForTitleTwinChild(link)}
+                linkHref={link.href}
+                navKind="topic"
+                navId={link.key}
+                {...nestedTopicRowProps(index, NAV_ROW_GAP)}
+                nestIndentClass={NAV_CLUSTER_DEEPER_INDENT}
+              />
+            ))
+          ) : hasNestedGroups ? (
+            cluster.nestedClusters?.map((nested, nestedIndex) => (
+              <ClusterRow
+                key={`${cluster.id}:${nested.href}:${nestedIndex}`}
+                trackId={trackId}
+                trackHref={trackHref}
                 subjectHref={subjectPath}
+                subjectSlug={subjectSlug}
+                subjectClusters={subjectClusters}
                 cluster={nested}
                 hubFoldExclusive={hubFoldExclusive}
                 leafInSidebar={leafInSidebar}
@@ -1873,11 +2551,12 @@ export const ClusterRow = memo(function ClusterRow({
                 nestIndentClass={clusterChildTopicNestIndent(cluster)}
                 navKind="topic"
                 navId={topic.slug}
+                clusterHubIndexTopic={navClusterHubIndexTopic(cluster, topic)}
               />
             ))
           );
           const body = <ul className="contents">{topicRows}</ul>;
-          return multiTopicChildList ? (
+          return multiTopicChildList || titleTwinFlatList ? (
             <div className={NAV_MULTI_TOPIC_CHILD_LIST_CLASS}>{body}</div>
           ) : (
             body
@@ -1900,7 +2579,8 @@ export const SectionRow = memo(function SectionRow({
   clusterLeafInSidebar?: boolean;
 }) {
   const { query, pathname, searching, first, onNavigate } = useSidebarChrome();
-  const { highlightPathname, stackPathPins, routeTrackId } = useSidebarHighlight();
+  const { highlightPathname, stackPathPins, routeTrackId } =
+    useSidebarHighlight();
   const { fold, patchFold } = useScopedSidebarFold();
   const { activeConceptId } = useSidebarActive();
   const collapsible =
@@ -1913,7 +2593,11 @@ export const SectionRow = memo(function SectionRow({
   const hasActiveChild = section.clusters.some(
     (cluster) =>
       activeConceptId === cluster.id ||
-      clusterHasActiveConcept(cluster, activeConceptId) ||
+      clusterHasActiveConceptOnPath(
+        cluster,
+        activeConceptId,
+        highlightPathname,
+      ) ||
       cluster.topics.some((topic) =>
         navTopicTreeContainsHref(topic, highlightPathname),
       ),
@@ -1927,7 +2611,13 @@ export const SectionRow = memo(function SectionRow({
   const isHitSection =
     first?.pathname === subjectPath && first.hash === `#${section.id}`;
   const onPath = !searching && (hashMatchesSection || hasActiveChild);
-  const pinPath = navPathPinned(onPath, hashMatchesSection, stackPathPins);
+  const pinPath = navPathPinnedForTrack(
+    trackId,
+    routeTrackId,
+    onPath,
+    hashMatchesSection,
+    stackPathPins,
+  );
 
   return (
     <li className="contents">
@@ -1965,7 +2655,7 @@ export const SectionRow = memo(function SectionRow({
             return;
           }
           patchFold(trackId, { sectionKey: key, clusterKey: null });
-          queueHandbookHref(`${subjectPath}#${section.id}`);
+          queueHandbookNavigate(`${subjectPath}#${section.id}`);
           closeNavSoon(onNavigate, isNavSectionCollapsible(section));
         }}
         data-search-hit={isHitSection ? "true" : undefined}
@@ -1995,7 +2685,11 @@ export const SectionRow = memo(function SectionRow({
           <NavChevron open={sectionOpen} large />
         </span>
       </Link>
-      <NavFold open={sectionOpen} instant={searching} unbox>
+      <NavFold
+        open={sectionOpen}
+        instant={navFoldInstant(searching, stackPathPins)}
+        unbox
+      >
         <ul className="contents">
           <SectionClusterList
             flatNav={section.flatNav}
@@ -2052,6 +2746,7 @@ function flatNavTopicRows(
           ancestorTitle={hideTopicTitle ? subject.title : undefined}
           navKind="topic"
           navId={topic.slug}
+          clusterHubIndexTopic={navClusterHubIndexTopic(cluster, topic)}
         />
       );
     });
@@ -2070,32 +2765,56 @@ export const SubjectRow = memo(function SubjectRow({
   const sectionId = useSidebarFoldScope();
   const clusterLeafInSidebar = conspectClusterLeavesInSidebar(sectionId);
   const subjectNavHref = navSubjectNavigateHref(group, subject, sectionId);
-  const { query, pathname, searching, first, goToPath, onNavigate } =
-    useSidebarChrome();
-  const { highlightPathname, stackPathPins, routeTrackId } = useSidebarHighlight();
-  const { activeConceptId } = useSidebarActive();
-  const { fold, patchFold } = useScopedSidebarFold();
-  const { subjectHref: openSubjectHref } = fold(trackId);
+  const nav = useNavRowSnapshot(trackId);
+  const {
+    highlightPathname,
+    navCommittedPath,
+    stackPathPins,
+    routeTrackId,
+    activeConceptId,
+    searching,
+    first,
+    goToPath,
+    onNavigate,
+    query,
+    trackFold: subjectFold,
+    patchFold,
+  } = nav;
+  const { subjectHref: openSubjectHref } = subjectFold;
   const subjectOnPath = isOnSubjectPath(
     highlightPathname,
     subject,
     activeConceptId,
   );
   const active = isActiveHref(highlightPathname, subjectNavHref);
+  const onSubjectHubPath = isActiveHref(navCommittedPath, subjectNavHref);
   const subjectForceClosed = isSubjectForceClosed(
     subject.href,
     openSubjectHref,
   );
+  const pathMayExpandFold = navFoldExpandFromPath(
+    stackPathPins,
+    trackId,
+    routeTrackId,
+    highlightPathname,
+    group.href,
+  );
+  const subjectOpenFromPath = pathMayExpandFold && subjectOnPath;
   const subjectOpen =
     searching ||
     (!subjectForceClosed &&
-      (openSubjectHref === subject.href || subjectOnPath));
+      (openSubjectHref === subject.href || subjectOpenFromPath));
   const isHitSubject = first?.pathname === subjectNavHref && first.hash === "";
   const onPath =
-    !searching &&
-    isOnSubjectPath(highlightPathname, subject, activeConceptId);
-  const pinPath = navPathPinned(onPath, active, stackPathPins);
-  const locale = localeFromPathname(pathname);
+    !searching && isOnSubjectPath(highlightPathname, subject, activeConceptId);
+  const pinPath = navPathPinnedForTrack(
+    trackId,
+    routeTrackId,
+    onPath,
+    active,
+    stackPathPins,
+  );
+  const locale = localeFromPathname(navCommittedPath);
   const cautionTip = subjectCautionTooltip(locale, subject.slug);
   const hubFoldExclusive =
     subject.sections?.some((section) => isNavSectionCollapsible(section)) ??
@@ -2106,19 +2825,26 @@ export const SubjectRow = memo(function SubjectRow({
     Boolean(subject.flatNav);
 
   function sidebarClustersForSubject(clusters: readonly NavCluster[]) {
+    const visibleClusters = subjectClustersForTitleTwinRollup(
+      subject.slug,
+      clusters,
+    );
     if (!clusterLeafInSidebar) {
-      return clusters.map((cluster) => (
+      return visibleClusters.map((cluster) => (
         <ClusterRow
           key={cluster.id}
           trackId={trackId}
+          trackHref={group.href}
           subjectHref={subject.href}
+          subjectSlug={subject.slug}
+          subjectClusters={subject.clusters}
           cluster={cluster}
           hubFoldExclusive={hubFoldExclusive}
           leafInSidebar={clusterLeafInSidebar}
         />
       ));
     }
-    return clusters.flatMap((cluster) => {
+    return visibleClusters.flatMap((cluster) => {
       const onlyTopic = cluster.topics.length === 1 ? cluster.topics[0] : null;
       const titleTwinLoneTopic =
         onlyTopic !== null &&
@@ -2154,12 +2880,13 @@ export const SubjectRow = memo(function SubjectRow({
       }
       if (
         conspectClusterExpandsInSidebar(cluster) &&
-        cluster.topics.length > 0
+        (cluster.topics.length > 0 || (cluster.nestedClusters?.length ?? 0) > 0)
       ) {
         return [
           <ClusterRow
             key={cluster.id}
             trackId={trackId}
+            trackHref={group.href}
             subjectHref={subject.href}
             cluster={cluster}
             hubFoldExclusive={hubFoldExclusive}
@@ -2171,6 +2898,7 @@ export const SubjectRow = memo(function SubjectRow({
         <ClusterRow
           key={cluster.id}
           trackId={trackId}
+          trackHref={group.href}
           subjectHref={subject.href}
           cluster={cluster}
           hubFoldExclusive={hubFoldExclusive}
@@ -2191,12 +2919,51 @@ export const SubjectRow = memo(function SubjectRow({
         onClick={(event) => {
           event.preventDefault();
           const closedKey = closedSubjectKey(subject.href);
-          const onSubjectHub = isActiveHref(pathname, subjectNavHref);
           const hubHash = hashIdFrom(
             typeof window !== "undefined" ? window.location.hash : "",
           );
 
           if (subjectOpen && !searching) {
+            const childFoldsOpen =
+              subjectFold.clusterKey !== null ||
+              subjectFold.sectionKey !== null ||
+              subjectFold.topicHref !== null;
+            const onDeeperTopicUnderSubject =
+              isOnSubjectPath(navCommittedPath, subject, activeConceptId) &&
+              !onSubjectHubPath;
+
+            if (onDeeperTopicUnderSubject || hubHash.length > 0) {
+              pinNavForHref(
+                event.currentTarget,
+                navCommittedPath,
+                subjectNavHref,
+              );
+              patchFold(trackId, {
+                subjectHref: subject.href,
+                clusterKey: null,
+                sectionKey: null,
+                topicHref: null,
+              });
+              navigateHandbook(subjectNavHref, navCommittedPath, goToPath);
+              closeNavSoon(onNavigate, subjectHasNavChildren);
+              return;
+            }
+
+            if (childFoldsOpen) {
+              pinNavElement(event.currentTarget, {
+                hold: false,
+                scrollIntoView: false,
+              });
+              patchFold(trackId, {
+                subjectHref: subject.href,
+                clusterKey: null,
+                sectionKey: null,
+                topicHref: null,
+              });
+              navigateHandbook(subjectNavHref, navCommittedPath, goToPath);
+              return;
+            }
+
             pinNavElement(event.currentTarget, {
               hold: false,
               scrollIntoView: false,
@@ -2207,13 +2974,10 @@ export const SubjectRow = memo(function SubjectRow({
               sectionKey: null,
               topicHref: null,
             });
-            if (onSubjectHub && hubHash.length > 0) {
-              applySameDocumentHref(pathname, "", pathname);
-            }
             return;
           }
 
-          pinNavForHref(event.currentTarget, pathname, subjectNavHref);
+          pinNavForHref(event.currentTarget, navCommittedPath, subjectNavHref);
           if (!searching) {
             patchFold(trackId, {
               subjectHref: subject.href,
@@ -2222,8 +2986,8 @@ export const SubjectRow = memo(function SubjectRow({
               topicHref: null,
             });
           }
-          if (!onSubjectHub) {
-            followHandbookHref(subjectNavHref, pathname, goToPath);
+          if (!onSubjectHubPath) {
+            navigateHandbook(subjectNavHref, navCommittedPath, goToPath);
             closeNavSoon(onNavigate, subjectHasNavChildren);
           }
         }}
@@ -2236,8 +3000,8 @@ export const SubjectRow = memo(function SubjectRow({
             routeTrackId,
             isHitSubject ||
               active ||
-              subjectOnPath ||
-              (!searching && subjectOpen),
+              (pathMayExpandFold && subjectOnPath) ||
+              (!searching && openSubjectHref === subject.href),
             onPath,
             stackPathPins,
           ),
@@ -2253,7 +3017,11 @@ export const SubjectRow = memo(function SubjectRow({
         ) : null}
         <NavChevron open={subjectOpen} large />
       </Link>
-      <NavFold open={subjectOpen} instant={searching} unbox>
+      <NavFold
+        open={subjectOpen}
+        instant={navFoldInstant(searching, stackPathPins)}
+        unbox
+      >
         <ul className="contents">
           {stackPathPins ? <NavGuide level="subject" /> : null}
           {subject.sections?.length ? (
@@ -2272,6 +3040,7 @@ export const SubjectRow = memo(function SubjectRow({
                 <ClusterRow
                   key={cluster.id}
                   trackId={trackId}
+                  trackHref={group.href}
                   subjectHref={subject.href}
                   cluster={cluster}
                   hubFoldExclusive={hubFoldExclusive}

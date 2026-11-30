@@ -4,10 +4,10 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { conceptBackHref } from "@/components/nav/utils/conceptNavBack";
 import {
-  followHandbookHref,
   clearConceptHash,
   suppressNextConceptNavRecord,
 } from "@/components/nav/utils/hash";
+import { navigateHandbook } from "@/components/nav/navigateHandbook";
 import { useHandbookLocation } from "@/components/nav/hooks/useHandbookLocation";
 import {
   getBookmarkNavMode,
@@ -39,7 +39,11 @@ import {
 } from "@/lib/nav/bookmarks";
 import { chromeFor } from "@/lib/i18n/chrome";
 import { localeFromPathname } from "@/lib/i18n/paths";
-import { splitHref } from "@/lib/nav";
+import {
+  conceptPathHref,
+  splitHref,
+  splitTopicAndConceptPath,
+} from "@/lib/nav";
 
 function siblingHrefFromConceptIds(
   concepts: readonly { readonly id: string }[],
@@ -55,7 +59,9 @@ function siblingHrefFromConceptIds(
   const ids = concepts.map((concept) => concept.id);
   const adjacentId = adjacentConceptId(ids, conceptId, delta);
   if (adjacentId) {
-    return `${pathname}#${adjacentId}`;
+    const split = splitTopicAndConceptPath(pathname);
+    const base = split?.topicPath ?? pathname.split("#")[0];
+    return conceptPathHref(base, adjacentId);
   }
   if (delta < 0) {
     return ids.indexOf(conceptId) === 0 ? pathname : null;
@@ -242,7 +248,7 @@ export function useHandbookTopicNav(options?: {
       if (options?.suppressConceptNavRecord) {
         suppressNextConceptNavRecord();
       }
-      followHandbookHref(
+      navigateHandbook(
         href,
         pathname,
         (path) => {

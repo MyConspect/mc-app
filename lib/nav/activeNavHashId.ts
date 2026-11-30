@@ -1,5 +1,6 @@
 import { isConceptGroupSectionId } from "./conceptGroupSection";
 import { resolveConceptId } from "./conceptHash";
+import { parseHandbookHashFragment } from "./handbookHash";
 
 /**
  * Hash fragment id for sidebar highlights and fold matching.
@@ -12,11 +13,16 @@ export function activeNavHashId(
   if (!rawFragmentId) {
     return "";
   }
-  if (isConceptGroupSectionId(rawFragmentId)) {
-    return rawFragmentId;
+  const { sectionId, conceptId } = parseHandbookHashFragment(rawFragmentId);
+  if (sectionId && isConceptGroupSectionId(sectionId) && !conceptId) {
+    return sectionId;
+  }
+  const conceptRaw = conceptId || rawFragmentId;
+  if (isConceptGroupSectionId(conceptRaw)) {
+    return conceptRaw;
   }
   const resolved = topicConcepts
-    ? resolveConceptId(rawFragmentId, topicConcepts)
+    ? resolveConceptId(conceptRaw, topicConcepts)
     : "";
-  return resolved || rawFragmentId;
+  return resolved || conceptRaw;
 }

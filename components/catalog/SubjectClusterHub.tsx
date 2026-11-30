@@ -19,6 +19,7 @@ import {
   type SubjectHubGroupedSection,
 } from "@/lib/catalog/filterSubjectHubByHash";
 import type { SubjectClusterSection } from "@/lib/catalog/clusterConceptIndex";
+import { clusterIndexShouldSplitTopicGroups } from "@/lib/catalog/clusterIndexSplitPolicy";
 import {
   findSubjectClusterSection,
   mergeNestedClusterSection,
@@ -196,10 +197,10 @@ export function SubjectClusterHub({
 
   const focusedClusterPaneFlow = hubFocus.kind === "cluster";
 
-  const hubSplitsTopicGroups = useMemo(
+  const splitClusterTopicGroups = useMemo(
     () =>
-      clusterSectionPools(nestedClusterLayout).some((section) =>
-        section.items.some((item) => item.indexRowKind === "group-heading"),
+      clusterIndexShouldSplitTopicGroups(
+        clusterSectionPools(nestedClusterLayout),
       ),
     [nestedClusterLayout],
   );
@@ -220,20 +221,17 @@ export function SubjectClusterHub({
       chrome,
       pathname,
       suppressClusterHeadings: focusedClusterId !== null,
-      /** One packable unit per topic group (Styles, Data, …) for multi-column grid. */
-      splitClusterTopicGroups: focusedClusterPaneFlow || hubSplitsTopicGroups,
+      /** One packable unit per topic group when a section mixes headings and links. */
+      splitClusterTopicGroups,
       subjectTitle,
     });
   }, [
     hubFocus.kind,
-    filteredConcepts,
-    groupInterviewSections,
     nestedClusterLayout,
     chrome,
     pathname,
     focusedClusterId,
-    focusedClusterPaneFlow,
-    hubSplitsTopicGroups,
+    splitClusterTopicGroups,
     subjectTitle,
   ]);
 

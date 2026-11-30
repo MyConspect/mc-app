@@ -1,14 +1,14 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { isTrackId } from "@/lib/catalog";
-import {
-  inferSectionForLegacyPath,
-  isNavSectionSlug,
-  peelSectionPrefix,
-  withHandbookSection,
-} from "@/lib/i18n/sectionPaths";
+import { isNavSectionSlug, peelSectionPrefix } from "@/lib/i18n/sectionPaths";
 import { isLocale } from "@/lib/i18n/locales";
 
+/**
+ * Unprefixed handbook URLs (`/en/{track}/…`) → static `unprefixedHandbookSectionRedirects()`.
+ * Sole-subject dedup → `soleSubjectGroupedCanonicalRedirects()` (`:path*`).
+ * Concept `#hash` on topic URLs is not upgraded here (see handbook-legacy-concept-hash-removal prompt).
+ */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const segments = pathname.split("/").filter(Boolean);
@@ -46,23 +46,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (!isTrackId(second)) {
-    return NextResponse.next();
-  }
-
-  const section = inferSectionForLegacyPath(pathname);
-  if (!section) {
-    return NextResponse.next();
-  }
-
-  const canonical = withHandbookSection(pathname, section);
-  if (canonical === pathname) {
-    return NextResponse.next();
-  }
-
-  const target = new URL(canonical, request.url);
-  target.hash = request.nextUrl.hash;
-  return NextResponse.redirect(target);
+  return NextResponse.next();
 }
 
 export const config = {

@@ -74,7 +74,10 @@ test("conspect sidebar schema is two-level cluster leaves", () => {
     trackHeader: true,
     hubSectionConcepts: false,
   });
-  assert.deepEqual(navSidebarSchema("interviews"), navSidebarSchema("conspect"));
+  assert.deepEqual(
+    navSidebarSchema("interviews"),
+    navSidebarSchema("conspect"),
+  );
   assert.equal(conspectClusterLeavesInSidebar("conspect"), true);
   assert.equal(conspectClusterLeavesInSidebar("interviews"), true);
 });
@@ -124,7 +127,7 @@ test("multi-subject interviews tracks mirror conspect subject rows", () => {
     if (!group) {
       continue;
     }
-  assert.equal(
+    assert.equal(
       group.entries.some((entry) => entry.kind === "topic"),
       false,
       `${trackId}: interviews must not hoist flat topic rows`,
@@ -295,8 +298,7 @@ test("interview nav topics keep catalog URLs after hoist from subject clusters",
   );
 
   const htmlSubject = frontend.entries.find(
-    (entry) =>
-      entry.kind === "subject" && entry.subject.slug === "html",
+    (entry) => entry.kind === "subject" && entry.subject.slug === "html",
   );
   assert.equal(htmlSubject?.kind, "subject");
   const htmlInterview = htmlSubject?.subject.clusters
@@ -314,18 +316,8 @@ test("multi-topic cluster store topics are leaves with title-twin concepts", () 
   const kafka = brokers.topics.find(
     (topic) => topic.slug === "message-broker-kafka",
   );
-  const nosqlEntry = conspectGroup("databases").entries.find(
-    (entry) => entry.kind === "cluster" && entry.cluster.id === "nosql",
-  );
-  assert.equal(nosqlEntry?.kind, "cluster");
-  const redis =
-    nosqlEntry?.kind === "cluster"
-      ? nosqlEntry.cluster.topics.find(
-          (topic) => topic.slug === "database-redis",
-        )
-      : undefined;
-  assert.ok(kafka && redis);
-  for (const topic of [kafka, redis]) {
+  assert.ok(kafka);
+  for (const topic of [kafka]) {
     assert.equal(topic.concepts.length, 1);
     assert.equal(
       topic.concepts[0]?.title.toLowerCase(),

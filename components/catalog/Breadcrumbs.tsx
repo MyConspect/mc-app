@@ -4,14 +4,13 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import {
   applySameDocumentHref,
-  queueHandbookHref,
   getHash,
   getServerHash,
   hashIdFrom,
   subscribeHash,
 } from "@/components/nav/utils/hash";
+import { queueHandbookNavigate } from "@/components/nav/navigateHandbook";
 import {
-  CHROME,
   crumbsWithActive,
   splitHref,
   type Crumb,
@@ -25,12 +24,15 @@ export function Breadcrumbs({
   hashCrumbs = [],
   compact = false,
   inBar = false,
+  ariaLabel,
 }: {
   items: readonly Crumb[];
   pageHref?: string;
   hashCrumbs?: readonly HashCrumb[];
   compact?: boolean;
   inBar?: boolean;
+  /** Localized nav landmark label (e.g. `chrome.breadcrumbs` from `chromeFor(locale)`). */
+  ariaLabel: string;
 }) {
   const hash = useSyncExternalStore(subscribeHash, getHash, getServerHash);
   const trail =
@@ -47,7 +49,7 @@ export function Breadcrumbs({
 
   return (
     <nav
-      aria-label={CHROME.breadcrumbs}
+      aria-label={ariaLabel}
       className={
         compact
           ? inBar
@@ -115,7 +117,7 @@ export function Breadcrumbs({
                       event.preventDefault();
                       return;
                     }
-                    queueHandbookHref(href);
+                    queueHandbookNavigate(href);
                   }}
                   className={
                     inBar

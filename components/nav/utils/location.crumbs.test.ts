@@ -3,6 +3,7 @@ import test from "node:test";
 import type { NavGroup } from "@/lib/nav";
 import { allNavGroups } from "@/lib/nav/sections";
 import { handbookNavForTrack, handbookNavSections } from "@/lib/nav/handbook";
+import { withSidebarConceptOutlinesSections } from "@/lib/nav/chromeNav";
 import {
   adjacentConceptId,
   crumbsForPath,
@@ -35,7 +36,7 @@ const groups: readonly NavGroup[] = [
               topics: [
                 {
                   slug: "nodejs-core",
-                  href: "/backend/nodejs-core",
+                  href: "/backend/nodejs/core",
                   title: "Core",
                   blurb: "",
                   concepts: [],
@@ -159,6 +160,40 @@ test("Node.js hub cluster hash includes cluster in breadcrumbs", () => {
   ]);
 });
 
+test("path concept URL includes open concept in breadcrumbs", () => {
+  const topicGroups: readonly NavGroup[] = [
+    {
+      id: "frontend",
+      title: "Frontend",
+      href: "/frontend",
+      entries: [
+        {
+          kind: "topic",
+          topic: {
+            slug: "react",
+            href: "/frontend/react",
+            title: "React",
+            blurb: "",
+            concepts: [
+              { id: "hooks", title: "Hooks" },
+              { id: "context", title: "Context" },
+            ],
+          },
+        },
+      ],
+    },
+  ];
+  assert.deepEqual(
+    crumbsForPath(
+      topicGroups,
+      "/en/conspect/frontend/react/hooks",
+      "",
+      labels,
+    ).map((item) => item.label),
+    ["Home", "Frontend", "React", "Hooks"],
+  );
+});
+
 test("subject index includes open concept in breadcrumbs", () => {
   const subjectGroups: readonly NavGroup[] = [
     {
@@ -215,8 +250,10 @@ test("subject index includes open concept in breadcrumbs", () => {
     "#navigation-and-fetching",
     labels,
   )[3];
-  assert.equal(groupCrumb?.sectionScrollId, "concept-group-work-principles");
-  assert.equal(groupCrumb?.href, undefined);
+  assert.equal(
+    groupCrumb?.href,
+    "/en/conspect/frontend/core-browser-platform#concept-group-work-principles",
+  );
 });
 
 test("subject index repeats group label when overview concept shares the group title", () => {
@@ -290,7 +327,7 @@ test("HTTP topic does not duplicate the cluster name in the trail", () => {
 });
 
 test("Core topic does not duplicate the cluster name in the trail", () => {
-  assert.deepEqual(trail("/backend/nodejs-core"), [
+  assert.deepEqual(trail("/backend/nodejs/core"), [
     "Home",
     "Backend",
     "Node.js",
@@ -323,9 +360,9 @@ test("leaf track next from last concept returns to the topic menu", () => {
 });
 
 test("navChainForPath scopes topic siblings within a cluster", () => {
-  const chain = navChainForPath(groups, "/backend/nodejs-core", "");
+  const chain = navChainForPath(groups, "/backend/nodejs/core", "");
   assert.ok(chain);
-  assert.equal(chain?.[0]?.pathname, "/backend/nodejs-core");
+  assert.equal(chain?.[0]?.pathname, "/backend/nodejs/core");
   assert.equal(chain?.length, 1);
 });
 
@@ -342,11 +379,11 @@ test("navChainForPath includes the cluster hub for multi-topic clusters", () => 
 
 test("siblingNavHrefForPath moves within the scoped cluster and wraps next at the end", () => {
   assert.equal(
-    siblingNavHrefForPath(groups, "/backend/nodejs-core", "", -1),
+    siblingNavHrefForPath(groups, "/backend/nodejs/core", "", -1),
     null,
   );
   assert.equal(
-    siblingNavHrefForPath(groups, "/backend/nodejs-core", "", 1),
+    siblingNavHrefForPath(groups, "/backend/nodejs/core", "", 1),
     null,
   );
   assert.equal(
@@ -542,12 +579,12 @@ test("adjacentConceptId returns the next and previous concept id", () => {
 
 test("parentHrefForPath returns the nearest linked ancestor", () => {
   assert.equal(
-    parentHrefForPath(groups, "/backend/nodejs-core", "", labels),
-    "/backend/nodejs",
+    parentHrefForPath(groups, "/backend/nodejs/core", "", labels),
+    "/en/conspect/backend/nodejs",
   );
   assert.equal(
     parentHrefForPath(groups, "/backend/nodejs-http", "", labels),
-    "/backend/nodejs",
+    "/en/conspect/backend/nodejs",
   );
 });
 
@@ -887,25 +924,28 @@ test("flatNav subject omits cluster from breadcrumbs", () => {
 test("interview topic track crumb stays in interviews", () => {
   const sections = handbookNavSections("en");
   const allGroups = allNavGroups(sections);
-  const pathname = "/en/computer-science/arrays-questions";
+  const pathname = "/en/interviews/computer-science/arrays-questions";
   const crumbs = crumbsForPath(allGroups, pathname, "", labels, sections);
   const track = crumbs.find((crumb) => crumb.label === "Computer Science");
   assert.ok(track?.href);
-  assert.equal(track.href, "/en/computer-science");
+  assert.equal(
+    track.href,
+    "/en/interviews/computer-science/data-structures/interview",
+  );
 });
 
-test("interview breadcrumb home links to track hub", () => {
+test("interview breadcrumb home links to section home", () => {
   const sections = handbookNavSections("en");
   const allGroups = allNavGroups(sections);
   const crumbs = crumbsForPath(
     allGroups,
-    "/en/computer-science/arrays-questions",
+    "/en/interviews/computer-science/arrays-questions",
     "",
     labels,
     sections,
   );
   const home = crumbs[0];
-  assert.equal(home?.href, "/en/computer-science");
+  assert.equal(home?.href, "/en/interviews");
 });
 
 test("frontend javascript interview subject crumb stays in interviews", () => {
@@ -913,7 +953,7 @@ test("frontend javascript interview subject crumb stays in interviews", () => {
   const allGroups = allNavGroups(sections);
   const crumbs = crumbsForPath(
     allGroups,
-    "/en/frontend/js-interview",
+    "/en/interviews/frontend/js-interview",
     "",
     labels,
     sections,
@@ -921,7 +961,7 @@ test("frontend javascript interview subject crumb stays in interviews", () => {
   const frontend = crumbs.find((crumb) => crumb.label === "Frontend");
   assert.ok(frontend?.href);
   assert.notEqual(frontend.href, "/en/frontend");
-  assert.match(frontend.href, /^\/en\/frontend\/.+-/);
+  assert.match(frontend.href, /^\/en\/interviews\/frontend\/.+/);
 });
 
 test("conspect track crumb keeps study hub", () => {
@@ -929,42 +969,74 @@ test("conspect track crumb keeps study hub", () => {
   const allGroups = allNavGroups(sections);
   const crumbs = crumbsForPath(
     allGroups,
-    "/en/computer-science/core",
+    "/en/conspect/computer-science/intro",
     "",
     labels,
     sections,
   );
   const track = crumbs.find((crumb) => crumb.label === "Computer Science");
-  assert.equal(track?.href, "/en/computer-science");
+  assert.ok(track?.href);
+  assert.equal(track.href, "/en/conspect/computer-science");
 });
 
-test("computer-science Core topic stops breadcrumbs at subject", () => {
-  const groups = handbookNavForTrack("en", "computer-science");
+test("sole-subject databases core omits redundant subject breadcrumb", () => {
   const sections = handbookNavSections("en");
-  assert.deepEqual(
-    crumbsForPath(groups, "/en/computer-science/core", "", labels).map(
-      (crumb) => crumb.label,
-    ),
-    ["Home", "Computer Science", "Core"],
-  );
+  const allGroups = allNavGroups(sections);
   assert.deepEqual(
     crumbsForPath(
-      groups,
-      "/en/conspect/computer-science/core",
+      allGroups,
+      "/en/conspect/databases/core",
       "",
       labels,
       sections,
     ).map((crumb) => crumb.label),
-    ["Home", "Computer Science", "Core"],
+    ["Home", "Databases", "Core"],
+  );
+});
+
+test("multi-topic NoSQL cluster index ends at cluster not Intro", () => {
+  const sections = handbookNavSections("en");
+  const allGroups = allNavGroups(sections);
+  assert.deepEqual(
+    crumbsForPath(
+      allGroups,
+      "/en/conspect/databases/nosql",
+      "",
+      labels,
+      sections,
+    ).map((crumb) => crumb.label),
+    ["Home", "Databases", "NoSQL"],
+  );
+});
+
+test("computer-science Intro topic stops breadcrumbs at subject", () => {
+  const groups = handbookNavForTrack("en", "computer-science");
+  const sections = handbookNavSections("en");
+  assert.deepEqual(
+    crumbsForPath(groups, "/en/computer-science/intro", "", labels).map(
+      (crumb) => crumb.label,
+    ),
+    ["Home", "Computer Science", "Intro"],
   );
   assert.deepEqual(
     crumbsForPath(
       groups,
-      "/en/computer-science/computer-science",
+      "/en/conspect/computer-science/intro",
+      "",
+      labels,
+      sections,
+    ).map((crumb) => crumb.label),
+    ["Home", "Computer Science", "Intro"],
+  );
+  assert.deepEqual(
+    crumbsForPath(
+      groups,
+      "/en/conspect/computer-science/intro",
       "#programming",
       labels,
+      sections,
     ).map((crumb) => crumb.label),
-    ["Home", "Computer Science", "Core"],
+    ["Home", "Computer Science", "Intro", "Programming"],
   );
 });
 
@@ -980,6 +1052,83 @@ test("javascript hub hash browser includes cluster in breadcrumbs", () => {
       sections,
     ).map((crumb) => crumb.label),
     ["Home", "Frontend", "JavaScript", "Browser"],
+  );
+});
+
+test("conspect nodejs-core concept crumb uses topic path in cluster href", () => {
+  const sections = withSidebarConceptOutlinesSections(
+    handbookNavSections("en"),
+  );
+  const allGroups = allNavGroups(sections);
+  const crumbs = crumbsForPath(
+    allGroups,
+    "/en/conspect/backend/nodejs/core",
+    "#node-js-overview",
+    labels,
+    sections,
+  );
+  const core = crumbs.find((crumb) => crumb.label === "Core");
+  assert.equal(core?.href, "/en/conspect/backend/nodejs/core");
+  assert.deepEqual(
+    crumbs.map((crumb) => crumb.label),
+    [
+      "Home",
+      "Backend",
+      "Node.js",
+      "Core",
+      "Node runtime & core",
+      "Node.js overview",
+    ],
+  );
+});
+
+test("conspect nodejs-core concept group crumb links to topic section", () => {
+  const sections = withSidebarConceptOutlinesSections(
+    handbookNavSections("en"),
+  );
+  const allGroups = allNavGroups(sections);
+  const crumbs = crumbsForPath(
+    allGroups,
+    "/en/conspect/backend/nodejs/core",
+    "#concept-group-node-runtime-core/what-to-learn-first",
+    labels,
+    sections,
+  );
+  assert.deepEqual(
+    crumbs.map((crumb) => crumb.label),
+    [
+      "Home",
+      "Backend",
+      "Node.js",
+      "Core",
+      "Node runtime & core",
+      "What to learn first",
+    ],
+  );
+  const core = crumbs.find((crumb) => crumb.label === "Core");
+  assert.equal(core?.href, "/en/conspect/backend/nodejs/core");
+  const group = crumbs.find((crumb) => crumb.label === "Node runtime & core");
+  assert.equal(
+    group?.href,
+    "/en/conspect/backend/nodejs/core#concept-group-node-runtime-core",
+  );
+});
+
+test("conspect nodejs-core section-only hash adds markdown group crumb", () => {
+  const sections = withSidebarConceptOutlinesSections(
+    handbookNavSections("en"),
+  );
+  const allGroups = allNavGroups(sections);
+  const crumbs = crumbsForPath(
+    allGroups,
+    "/en/conspect/backend/nodejs/core",
+    "#concept-group-node-runtime-core",
+    labels,
+    sections,
+  );
+  assert.deepEqual(
+    crumbs.map((crumb) => crumb.label),
+    ["Home", "Backend", "Node.js", "Core", "Node runtime & core"],
   );
 });
 
@@ -1002,7 +1151,7 @@ test("nested navParent topics include full trail", () => {
 
 test("bookmarkMatchesPage matches topic and concept bookmarks", async () => {
   const { bookmarkMatchesPage } = await import("@/lib/nav/bookmarks");
-  const topic = "/en/backend/nodejs-core";
+  const topic = "/en/backend/nodejs/core";
 
   assert.equal(bookmarkMatchesPage(topic, "", topic), true);
   assert.equal(

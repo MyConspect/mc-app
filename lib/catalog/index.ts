@@ -848,14 +848,14 @@ const SUBJECTS_BASE: readonly Subject[] = [
     ],
   },
   {
-    slug: "core",
+    slug: "intro",
     title: "Intro",
     blurb:
       "What computation is, plus programming paradigms and logic programming.",
     track: "computer-science",
     clusters: [
       {
-        id: "core",
+        id: "intro",
         title: "Intro",
         blurb:
           "Computation, programming paradigms, imperative vs declarative, and logic programming.",
@@ -1116,8 +1116,8 @@ const HUB_HREFS: Readonly<Record<string, string>> = {
   "7_special_algorithms.md": "/computer-science/algorithms",
   "7_special_data_structures.md": "/computer-science/data-structures",
   "7_special_testing.md": "/testing",
-  "7_special.md": "/computer-science/computer-science",
-  "7_special_cs.md": "/computer-science/computer-science",
+  "7_special.md": "/computer-science/intro",
+  "7_special_cs.md": "/computer-science/intro",
   "10_build.md": "/other/build",
 };
 
@@ -2856,8 +2856,8 @@ const TOPICS_BASE: Topic[] = [
     "Intro",
     "What computation is, plus programming paradigms and logic programming.",
     "computer-science",
-    "core",
-    "core",
+    "intro",
+    "intro",
   ),
   {
     slug: "special-interview",
@@ -3916,12 +3916,69 @@ export function hrefForFile(filename: string): string | undefined {
   return HUB_HREFS[filename.toLowerCase()];
 }
 
+/** Sole subject on track — clusters use `/track/cluster`, not `/track/subject/cluster`. */
+export function subjectGroupedOnTrackHub(
+  track: string,
+  subjectSlug: string,
+): boolean {
+  const subject = getSubject(track, subjectSlug);
+  if (!subject) {
+    return false;
+  }
+  return subjectForTrack(subject.track)?.slug === subject.slug;
+}
+
+export function groupedClusterPathPrefix(
+  track: string,
+  subjectSlug: string,
+): string {
+  if (subjectGroupedOnTrackHub(track, subjectSlug)) {
+    return trackHref(track as TrackId);
+  }
+  return `/${track}/${subjectSlug}`;
+}
+
 export function topicHref(topic: Topic): string {
   if (isLeafTopic(topic)) {
     return `/${topic.track}`;
   }
+  if (topic.grouping) {
+    if (topic.hideFromSubjectNav) {
+      return `/${topic.track}/${topic.slug}`;
+    }
+    const catalogSubject = getSubject(topic.track, topic.grouping.subject);
+    if (catalogSubject) {
+      const siblings = topicsForCluster(catalogSubject, topic.grouping.cluster);
+      if (siblings.length > 1) {
+        const hub = siblings[0];
+        if (hub && topic.slug !== hub.slug) {
+          return `/${topic.track}/${topic.slug}`;
+        }
+      }
+    }
+    const { subject, cluster } = topic.grouping;
+    const prefix = groupedClusterPathPrefix(topic.track, subject);
+    if (subject === cluster) {
+      if (subjectGroupedOnTrackHub(topic.track, subject)) {
+        return prefix;
+      }
+      return `/${topic.track}/${subject}`;
+    }
+    return `${prefix}/${cluster}`;
+  }
   return `/${topic.track}/${topic.slug}`;
 }
+
+export {
+  getGroupedTopic,
+  groupedTopicHref,
+  groupedTopicLegacyRedirects,
+  groupedTopicRouteParams,
+  isCollapsedGroupedTopic,
+  soleSubjectGroupedCanonicalRedirects,
+  topicFromConspectSegments,
+} from "./topicPath";
+export { unprefixedHandbookSectionRedirects } from "./unprefixedSectionRedirects";
 
 /** Interviews section URL when conspect uses the short leaf path `/${track}`. */
 export function leafTopicInterviewsHref(topic: Topic): string | null {
@@ -3998,6 +4055,33 @@ function clusterHubWithNavChildren(
   return hub;
 }
 
+/** Multi-topic cluster whose first grouped route is `/…/subject/cluster` (e.g. Architecture). */
+export function multiTopicClusterIndexTopic(
+  subject: Subject,
+  cluster: TopicCluster,
+): Topic | undefined {
+  const topics = topicsForCluster(subject, cluster.id);
+  if (topics.length <= 1) {
+    return undefined;
+  }
+  const clusterPage = `${groupedClusterPathPrefix(subject.track, subject.slug)}/${cluster.id}`;
+  return topics.find((topic) => topicHref(topic) === clusterPage);
+}
+
+/** When a cluster has a dedicated index URL, replace `#cluster` on the subject hub. */
+export function canonicalClusterHashHref(
+  subject: Subject,
+  clusterId: string,
+): string | undefined {
+  const cluster = subject.clusters.find((item) => item.id === clusterId);
+  if (!cluster) {
+    return undefined;
+  }
+  const target = clusterTargetHref(subject, cluster);
+  const hashHub = clusterHref(subject, cluster);
+  return target !== hashHub ? target : undefined;
+}
+
 export function clusterTargetHref(
   subject: Subject,
   cluster: TopicCluster,
@@ -4008,6 +4092,10 @@ export function clusterTargetHref(
   const topics = topicsForCluster(subject, cluster.id);
   if (topics.length === 1) {
     return topicHref(topics[0]);
+  }
+  const indexTopic = multiTopicClusterIndexTopic(subject, cluster);
+  if (indexTopic) {
+    return topicHref(indexTopic);
   }
   return clusterHref(subject, cluster);
 }
@@ -4103,7 +4191,7 @@ export function subjectFlatBrowseCards(
   return cards;
 }
 
-function isTrackQuestionCluster(clusterId: string): boolean {
+export function isTrackQuestionCluster(clusterId: string): boolean {
   return (
     clusterId === "interview" ||
     clusterId.endsWith("-interview") ||
@@ -4174,6 +4262,14 @@ export function trackQuestionSections(track: TrackId): readonly {
     sections.push({ id: "tasks", title: "Tasks", items: tasks });
   }
   return sections;
+}
+
+/** Child topic links for a cluster row (e.g. NoSQL → Intro, MongoDB, Redis). */
+export function clusterTopicBrowseCards(
+  subject: Subject,
+  cluster: TopicCluster,
+): readonly BrowseCard[] {
+  return clusterBrowseItems(subject, cluster);
 }
 
 function clusterBrowseItems(
@@ -4291,14 +4387,74 @@ export function subjectSectionClusterCards(subject: Subject): readonly {
   }));
 }
 
+function hiddenGroupedTopicSlugRoutes(): readonly {
+  track: TrackId;
+  topic: string;
+}[] {
+  return TOPICS.filter(
+    (topic) => topic.grouping && topic.hideFromSubjectNav,
+  ).map((topic) => ({
+    track: topic.track,
+    topic: topic.slug,
+  }));
+}
+
+function soleSubjectGroupedClusterSlugRoutes(): readonly {
+  track: TrackId;
+  topic: string;
+}[] {
+  return TOPICS.filter((topic) => {
+    if (!topic.grouping || topic.hideFromSubjectNav) {
+      return false;
+    }
+    const subject = getSubject(topic.track, topic.grouping.subject);
+    if (!subject || subjectForTrack(subject.track)?.slug !== subject.slug) {
+      return false;
+    }
+    if (topic.grouping.subject === topic.grouping.cluster) {
+      return false;
+    }
+    const siblings = topicsForCluster(subject, topic.grouping.cluster);
+    if (siblings.length > 1) {
+      const hub = siblings[0];
+      if (hub && topic.slug !== hub.slug) {
+        return false;
+      }
+    }
+    return true;
+  }).map((topic) => ({
+    track: topic.track,
+    topic: topic.grouping!.cluster,
+  }));
+}
+
 export function topicRouteParams(): readonly {
   track: TrackId;
   topic: string;
 }[] {
+  const multiTopicGroupedSlugs = TOPICS.filter((topic) => {
+    if (!topic.grouping || topic.hideFromSubjectNav) {
+      return false;
+    }
+    const subject = getSubject(topic.track, topic.grouping.subject);
+    if (!subject) {
+      return false;
+    }
+    const siblings = topicsForCluster(subject, topic.grouping.cluster);
+    if (siblings.length <= 1) {
+      return false;
+    }
+    const hub = siblings[0];
+    return Boolean(hub && topic.slug !== hub.slug);
+  }).map((topic) => ({
+    track: topic.track,
+    topic: topic.slug,
+  }));
   return [
     ...TOPICS.filter(
       (topic) =>
-        !isLeafTopic(topic) || leafTopicInterviewsHref(topic) !== null,
+        (!isLeafTopic(topic) || leafTopicInterviewsHref(topic) !== null) &&
+        !topic.grouping,
     ).map((topic) => ({
       track: topic.track,
       topic: topic.slug,
@@ -4306,5 +4462,8 @@ export function topicRouteParams(): readonly {
     ...SUBJECTS.filter(
       (subject) => subjectHref(subject) !== trackHref(subject.track),
     ).map((subject) => ({ track: subject.track, topic: subject.slug })),
+    ...multiTopicGroupedSlugs,
+    ...hiddenGroupedTopicSlugRoutes(),
+    ...soleSubjectGroupedClusterSlugRoutes(),
   ];
 }

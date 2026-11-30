@@ -80,6 +80,27 @@ test("subjectClusterCards expands nav hub children for the browser cluster", () 
   );
 });
 
+test("clusterTargetHref uses grouped index URL for system-design Architecture", () => {
+  const subject = SUBJECTS.find((entry) => entry.slug === "system-design");
+  assert.ok(subject);
+  const architecture = subject.clusters.find(
+    (entry) => entry.id === "architecture",
+  );
+  assert.ok(architecture);
+  assert.equal(
+    clusterTargetHref(subject, architecture),
+    "/computer-science/system-design/architecture",
+  );
+  const principles = subject.clusters.find(
+    (entry) => entry.id === "principles",
+  );
+  assert.ok(principles);
+  assert.equal(
+    clusterTargetHref(subject, principles),
+    "/computer-science/system-design/principles",
+  );
+});
+
 test("subjectClusterCards expands nav hub children for the core cluster", () => {
   const js = SUBJECTS.find((subject) => subject.slug === "javascript");
   assert.ok(js);

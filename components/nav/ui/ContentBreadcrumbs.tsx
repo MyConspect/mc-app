@@ -110,7 +110,12 @@ export function ContentBreadcrumbs({
     >
       <div className="handbook-breadcrumb-bar__row flex h-full w-full min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain px-[18px] sm:gap-2">
         <div className="min-w-0 flex-1">
-          <Breadcrumbs items={crumbs} compact inBar />
+          <Breadcrumbs
+            items={crumbs}
+            compact
+            inBar
+            ariaLabel={chrome.breadcrumbs}
+          />
         </div>
       </div>
     </div>

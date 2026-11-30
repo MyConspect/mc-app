@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { withoutConcepts, withoutSearchText } from "./chromeNav";
+import {
+  withoutConcepts,
+  withoutSearchText,
+  withSidebarConceptOutlinesSections,
+} from "./chromeNav";
+import { handbookNavSections } from "./handbook";
 import type { NavGroup } from "./types";
 
 describe("withoutSearchText", () => {
@@ -68,5 +73,24 @@ describe("withoutConcepts", () => {
     assert.ok(concept && concept.kind === "topic");
     assert.equal(concept.topic.concepts.length, 0);
     assert.equal(concept.topic.title, "Core");
+  });
+});
+
+describe("withSidebarConceptOutlinesSections", () => {
+  it("keeps nestedClusters for title-twin Core sidebar groups", () => {
+    const sections = withSidebarConceptOutlinesSections(handbookNavSections("en"));
+    const backend = sections
+      .find((section) => section.id === "conspect")
+      ?.groups.find((group) => group.id === "backend");
+    const nodejs = backend?.entries.find(
+      (entry) => entry.kind === "subject" && entry.subject.slug === "nodejs",
+    );
+    assert.equal(nodejs?.kind, "subject");
+    if (nodejs?.kind !== "subject") {
+      return;
+    }
+    const core = nodejs.subject.clusters.find((cluster) => cluster.id === "core");
+    assert.ok((core?.nestedClusters?.length ?? 0) > 0);
+    assert.equal(core?.topics[0]?.hideSidebarConcepts, true);
   });
 });

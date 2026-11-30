@@ -11,7 +11,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { type NavGroup, type SearchMode } from "@/lib/nav";
 import { sectionSearchGroups } from "@/lib/nav/sectionSearchGroups";
-import { followHandbookHref } from "../utils/hash";
+import { navigateHandbook } from "../navigateHandbook";
 import { useSearchCorpus } from "../utils/searchCorpus";
 import { readSearchUi, writeUi } from "../utils/uiStorage";
 
@@ -57,7 +57,7 @@ export function useHandbookSearch(
 
   const goTo = useCallback(
     (target: string) => {
-      followHandbookHref(target, pathnameRef.current, (path) => {
+      navigateHandbook(target, pathnameRef.current, (path) => {
         router.replace(path, { scroll: false });
       });
     },

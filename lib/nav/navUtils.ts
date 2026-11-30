@@ -2,6 +2,7 @@ import {
   getSubject,
   isInterviewTasksTopic,
   isInterviewTopic,
+  multiTopicClusterIndexTopic,
   type Topic,
 } from "@/lib/catalog";
 import { catalogBlurb } from "@/lib/i18n/catalog";
@@ -32,6 +33,30 @@ export function topicLeafIndexHeading(
     return parts[parts.length - 1]!.trim();
   }
   return parsedTitle.trim();
+}
+
+/** Grouped cluster index route (`…/architecture`) — page title matches the cluster, not the first section file. */
+export function topicClusterIndexHeading(
+  locale: Locale,
+  topic: Topic,
+  parsedTitle: string,
+): string {
+  const grouping = topic.grouping;
+  if (!grouping) {
+    return topicLeafIndexHeading(locale, topic, parsedTitle);
+  }
+  const subject = getSubject(topic.track, grouping.subject);
+  const cluster = subject?.clusters.find(
+    (item) => item.id === grouping.cluster,
+  );
+  if (
+    subject &&
+    cluster &&
+    multiTopicClusterIndexTopic(subject, cluster)?.slug === topic.slug
+  ) {
+    return catalogBlurb(locale, cluster.title);
+  }
+  return topicLeafIndexHeading(locale, topic, parsedTitle);
 }
 
 function englishNavTitleVariants(title: string): Set<string> {

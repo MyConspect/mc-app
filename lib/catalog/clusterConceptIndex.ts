@@ -8,6 +8,7 @@ import {
   getSubject,
   getTopic,
   subjectHref,
+  topicFromConspectSegments,
   topicHref,
   topicsForCluster,
   type BrowseCard,
@@ -18,6 +19,14 @@ import {
 import { filterConspectTheoryOutline } from "./conspectInterviewGroup";
 import { titleTwinTopicForCluster } from "./titleTwinTopic";
 export { titleTwinTopicForCluster } from "./titleTwinTopic";
+import {
+  clusterIdsRolledUnderTitleTwinParent,
+  subjectClustersForTitleTwinRollup,
+} from "./titleTwinClusterRollup";
+export {
+  clusterIdsRolledUnderTitleTwinParent,
+  subjectClustersForTitleTwinRollup,
+} from "./titleTwinClusterRollup";
 
 export type SubjectClusterSection = {
   readonly cluster: TopicCluster;
@@ -194,11 +203,15 @@ function titleTwinResidualBrowseCards(
 
 function topicFromBrowseHref(href: string): Topic | undefined {
   const { path } = stripLocalePrefix(href);
-  const [track, slug] = path.split("/").filter(Boolean);
-  if (!track || !slug) {
+  const segments = path.split("/").filter(Boolean);
+  const track = segments[0];
+  if (!track || segments.length < 2) {
     return undefined;
   }
-  return getTopic(track, slug);
+  return (
+    topicFromConspectSegments(track, segments.slice(1)) ??
+    getTopic(track, segments[1]!)
+  );
 }
 
 /** One catalog topic shares the cluster heading (e.g. Core → Core). */
@@ -217,9 +230,104 @@ function isTitleTwinClusterTopic(
   return titleTwinTopicForCluster(subject, section.cluster.id) !== undefined;
 }
 
-function stripRedundantClusterTitleItems(
+/** Subject hub: first-level children under a title-twin cluster heading (## groups or top concepts). */
+/** Shallow cluster index: markdown `##` group links only (no concept bullets). */
+export function clusterIndexGroupHeadingItems(
+  cluster: TopicCluster,
+  topic: Topic,
+  locale: Locale,
+): readonly BrowseCard[] {
+  const cards = conceptIndexBrowseCardsForTopic(cluster, topic, locale, {
+    groupHashBase: withLocale(locale, topicHref(topic)),
+    omitLeadingUngroupedHeading: true,
+  });
+  return cards
+    .filter((item) => item.indexRowKind === "group-heading")
+    .map(({ href, title, description }) => ({
+      href,
+      title,
+      description: description ?? "",
+    }));
+}
+
+export function attachTitleTwinHubChildLists(
+  locale: Locale,
+  section: SubjectClusterSection,
+  subject?: Subject,
+): SubjectClusterSection {
+  const base = stripRedundantClusterTitleItems(section);
+  const topicPath = base.headingHref ?? base.items[0]?.href;
+  if (!topicPath) {
+    return base;
+  }
+  const topic = topicFromBrowseHref(topicPath);
+  if (!topic) {
+    return base;
+  }
+  const groupHashBase = withLocale(locale, topicHref(topic));
+  const cards = conceptIndexBrowseCardsForTopic(base.cluster, topic, locale, {
+    groupHashBase,
+    omitLeadingUngroupedHeading: true,
+  });
+  const groupHeadings = cards.filter(
+    (item) => item.indexRowKind === "group-heading",
+  );
+  /** Flat bullet list under cluster `h2` — not nested concept rows (hub is one level deep). */
+  let items: BrowseCard[] = groupHeadings.map((item) => ({
+    href: item.href,
+    title: item.title,
+    description: item.description ?? "",
+  }));
+  if (subject) {
+    for (const childId of clusterIdsRolledUnderTitleTwinParent(
+      subject.slug,
+      section.cluster.id,
+    )) {
+      const childCluster = subject.clusters.find(
+        (entry) => entry.id === childId,
+      );
+      const childTopic = childCluster
+        ? topicsForCluster(subject, childId)[0]
+        : undefined;
+      if (!childCluster || !childTopic) {
+        continue;
+      }
+      items = [
+        ...items,
+        {
+          href: withLocale(locale, topicHref(childTopic)),
+          title: childCluster.title,
+          description: "",
+        },
+      ];
+    }
+  }
+  return {
+    ...base,
+    items,
+    headingHref: base.headingHref ?? groupHashBase,
+  };
+}
+
+export function stripRedundantClusterTitleItems(
   section: SubjectClusterSection,
 ): SubjectClusterSection {
+  if (section.items.length === 1) {
+    const [item] = section.items;
+    const topic = topicFromBrowseHref(item.href);
+    if (
+      topic &&
+      sameTitle(item.title, section.cluster.title) &&
+      isTitleTwinClusterTopic(section, topic)
+    ) {
+      return {
+        ...section,
+        items: [],
+        headingHref: section.headingHref ?? item.href,
+      };
+    }
+    return section;
+  }
   if (section.items.length <= 1) {
     return section;
   }
@@ -341,6 +449,8 @@ function expandMultiTopicClusterSectionNested(
 export type ClusterConceptIndexExpandOptions = {
   /** Multi-topic cluster rows on subject hub indexes (default: topic links only). */
   readonly multiTopicChildren?: "topics" | "nested";
+  /** Title-twin hub: cluster link + markdown `##` groups only (no concept bullets). */
+  readonly titleTwinGroupHeadingsOnly?: boolean;
 };
 
 /** Expand already-localized cluster sections (topic hrefs may include locale). */
@@ -375,11 +485,24 @@ function expandClusterSectionForConceptIndex(
   if (!topic) {
     return [section];
   }
-  const expanded = conceptIndexBrowseCardsForTopic(cluster, topic, locale, {
+  const cards = conceptIndexBrowseCardsForTopic(cluster, topic, locale, {
     groupHashBase: subjectPathForGroupedTopic(topic, locale),
+    omitLeadingUngroupedHeading: true,
   });
-  if (expanded.length > 0) {
-    return [{ ...section, cluster, items: expanded }];
+  const groupHeadings = cards.filter(
+    (item) => item.indexRowKind === "group-heading",
+  );
+  if (groupHeadings.length > 0 && options?.multiTopicChildren !== "nested") {
+    return [
+      {
+        ...section,
+        cluster,
+        items: clusterIndexGroupHeadingItems(cluster, topic, locale),
+      },
+    ];
+  }
+  if (cards.length > 0) {
+    return [{ ...section, cluster, items: cards }];
   }
   const residual = titleTwinResidualBrowseCards(cluster, topic, locale);
   if (residual.length > 0) {

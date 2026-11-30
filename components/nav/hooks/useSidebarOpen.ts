@@ -53,15 +53,23 @@ const EMPTY_FOLD: NavLocation = {
   sectionKey: null,
 };
 
-function foldFromSync(
+export function foldFromSync(
   location: NavLocation,
   previous: NavLocation | undefined,
   clearingHash: boolean,
 ): NavLocation {
+  const subjectHubFromPath =
+    location.subjectHref !== null &&
+    location.clusterKey === null &&
+    location.sectionKey === null &&
+    location.topicHref === null;
+
   let clusterKey: string | null = previous?.clusterKey ?? null;
   if (location.clusterKey) {
     clusterKey = location.clusterKey;
   } else if (!location.subjectHref) {
+    clusterKey = null;
+  } else if (subjectHubFromPath) {
     clusterKey = null;
   } else if (location.sectionKey) {
     clusterKey = null;
@@ -72,12 +80,16 @@ function foldFromSync(
     sectionKey = location.sectionKey;
   } else if (!location.subjectHref) {
     sectionKey = null;
+  } else if (subjectHubFromPath) {
+    sectionKey = null;
   } else if (location.clusterKey) {
     sectionKey = null;
   }
 
   let topicHref: string | null = previous?.topicHref ?? null;
-  if (!clearingHash) {
+  if (subjectHubFromPath) {
+    topicHref = null;
+  } else if (!clearingHash) {
     if (location.topicHref !== null) {
       topicHref = location.topicHref;
     } else if (
@@ -161,6 +173,15 @@ export function sidebarNavLocation(
     hash: located.hash,
     location: locationForPath(groups, located.pathname, located.hash),
   };
+}
+
+/** Fold keys for a handbook href — use when opening a track via navigation (not fold-only drill). */
+export function trackFoldForHandbookHref(
+  sections: readonly NavRootSection[],
+  pathname: string,
+  hash = "",
+): NavLocation {
+  return sidebarNavLocation(sections, pathname, hash).location;
 }
 
 /** Sole open track in a section tab (fold drill focus). */
@@ -396,13 +417,13 @@ export function useSidebarOpen({
       setOpenTrackIds((previous) => {
         const closing = previous.has(scope);
         if (closing) {
+          setTrackFolds((folds) => {
+            const next = new Map(folds);
+            next.delete(scope);
+            return next;
+          });
           return new Set();
         }
-        setTrackFolds((folds) => {
-          const next = new Map(folds);
-          next.set(scope, EMPTY_FOLD);
-          return next;
-        });
         return new Set([scope]);
       });
     },
@@ -422,6 +443,20 @@ export function useSidebarOpen({
     [],
   );
 
+  /** One commit: close other tracks, open target, seed fold for cross-track header nav. */
+  const switchTrackForNav = useCallback(
+    (
+      sectionId: NavRootSectionId,
+      trackId: TrackId,
+      location: NavLocation,
+    ) => {
+      const scope = navTrackScope(sectionId, trackId);
+      setOpenTrackIds(new Set([scope]));
+      setTrackFolds(new Map([[scope, location]]));
+    },
+    [],
+  );
+
   const isTrackOpen = useCallback(
     (sectionId: NavRootSectionId, trackId: TrackId) =>
       openTrackIds.has(navTrackScope(sectionId, trackId)),
@@ -435,6 +470,7 @@ export function useSidebarOpen({
     ensureRootSectionOpen,
     toggleTrackId,
     ensureTrackOpen,
+    switchTrackForNav,
     isTrackOpen,
     openTrackIds,
     trackFolds,
@@ -525,16 +561,17 @@ function syncOpenState({
         activeTrackId !== snapshot.activeTrackId &&
         snapshot.activeTrackId !== null;
       setTrackFolds((previous) => {
+        if (trackChanged) {
+          return new Map([[activeTrackScope, location]]);
+        }
         const next = new Map(previous);
         next.set(
           activeTrackScope,
-          trackChanged
-            ? location
-            : foldFromSync(
-                location,
-                previous.get(activeTrackScope),
-                clearingHash,
-              ),
+          foldFromSync(
+            location,
+            previous.get(activeTrackScope),
+            clearingHash,
+          ),
         );
         return next;
       });

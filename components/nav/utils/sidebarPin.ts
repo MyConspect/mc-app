@@ -3,6 +3,10 @@ import {
   HANDBOOK_SIDEBAR_ID,
   SIDEBAR_PIN_HOLD_MS,
 } from "@/constants";
+import {
+  isStackPathPinsViewport,
+  sidebarPinHoldMs,
+} from "../hooks/useMdUp";
 import { stripLocalePrefix } from "@/lib/i18n/paths";
 import { splitHref } from "@/lib/nav";
 
@@ -124,7 +128,16 @@ export function pinNavForHref(
   href: string,
 ) {
   const samePath = splitHref(href).pathname === currentPathname;
-  pinNavElement(element, { scrollIntoView: samePath, hold: samePath });
+  const stackPins = isStackPathPinsViewport();
+  pinNavElement(element, {
+    scrollIntoView: samePath && !stackPins,
+    hold: samePath && !stackPins,
+  });
+}
+
+/** Stop holding the clicked row during aside reflow (e.g. another track collapsed). */
+export function releaseSidebarPin() {
+  pinCleanup?.();
 }
 
 export function pinNavElement(element: HTMLElement, options?: PinNavOptions) {
@@ -156,9 +169,10 @@ export function pinNavElement(element: HTMLElement, options?: PinNavOptions) {
   };
   window.cancelAnimationFrame(pinFrame);
   pinFrame = window.requestAnimationFrame(followPin);
+  const holdMs = sidebarPinHoldMs(isStackPathPinsViewport());
   const timeout = window.setTimeout(() => {
     pinCleanup?.();
-  }, SIDEBAR_PIN_HOLD_MS);
+  }, holdMs);
   pinCleanup = () => {
     window.clearTimeout(timeout);
     window.cancelAnimationFrame(pinFrame);

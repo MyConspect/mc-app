@@ -73,8 +73,9 @@ function enrichTopic(
   richByTopicHref: ReadonlyMap<string, NavTopic>,
 ): NavTopic {
   const rich = richByTopicHref.get(base.href);
-  const concepts =
-    rich && rich.concepts.length > 0
+  const concepts = base.hideSidebarConcepts
+    ? base.concepts
+    : rich && rich.concepts.length > 0
       ? mergeTopicConcepts(base.concepts, rich.concepts)
       : base.concepts;
   const nestedTopics = base.nestedTopics?.map((nested) =>
@@ -100,10 +101,18 @@ function enrichCluster(
   const topics = cluster.topics.map((topic) =>
     enrichTopic(topic, richByTopicHref),
   );
-  if (sameItems(cluster.topics, topics)) {
+  const nestedClusters = cluster.nestedClusters?.map((nested) =>
+    enrichCluster(nested, richByTopicHref),
+  );
+  const topicsUnchanged = sameItems(cluster.topics, topics);
+  const nestedUnchanged =
+    nestedClusters === undefined ||
+    (cluster.nestedClusters !== undefined &&
+      sameItems(cluster.nestedClusters, nestedClusters));
+  if (topicsUnchanged && nestedUnchanged) {
     return cluster;
   }
-  return { ...cluster, topics };
+  return { ...cluster, topics, nestedClusters };
 }
 
 function enrichSubjectSection(

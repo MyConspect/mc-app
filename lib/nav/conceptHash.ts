@@ -5,6 +5,37 @@ export function compactConceptId(id: string): string {
   return id.replace(/-/g, "");
 }
 
+function resolveConceptIdCompactOnly(
+  hashId: string,
+  concepts: readonly { readonly id: string }[],
+): string {
+  const compact = compactConceptId(hashId);
+  if (!compact) {
+    return "";
+  }
+  const matches = concepts.filter(
+    (concept) => compactConceptId(concept.id) === compact,
+  );
+  if (matches.length === 1) {
+    return matches[0]?.id ?? "";
+  }
+  return "";
+}
+
+/** Exact + compact equality only — for cross-topic sidebar / cluster active checks. */
+export function resolveConceptIdStrict(
+  hashId: string,
+  concepts: readonly { readonly id: string }[],
+): string {
+  if (!hashId) {
+    return "";
+  }
+  if (concepts.some((concept) => concept.id === hashId)) {
+    return hashId;
+  }
+  return resolveConceptIdCompactOnly(hashId, concepts);
+}
+
 /** Map a URL hash to a concept id (exact, then unique hyphen-insensitive match). */
 export function resolveConceptId(
   hashId: string,
@@ -20,11 +51,9 @@ export function resolveConceptId(
   if (!compact) {
     return "";
   }
-  const matches = concepts.filter(
-    (concept) => compactConceptId(concept.id) === compact,
-  );
-  if (matches.length === 1) {
-    return matches[0]?.id ?? "";
+  const compactOnly = resolveConceptIdCompactOnly(hashId, concepts);
+  if (compactOnly) {
+    return compactOnly;
   }
   if (compact.length < 12) {
     return "";

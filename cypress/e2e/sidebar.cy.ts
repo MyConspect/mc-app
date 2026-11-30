@@ -492,4 +492,17 @@ describe("handbook sidebar", () => {
     cy.sidebar().should("not.be.visible");
     cy.get('button[aria-label="Expand topics"]').should("be.visible");
   });
+
+  it("keeps Backend expanded after switching from Frontend without track fold oscillation", () => {
+    cy.viewport(1280, 800);
+    cy.visit("/en/conspect");
+    cy.nav("track", "frontend").click();
+    cy.nav("track", "frontend").should("have.attr", "aria-expanded", "true");
+    cy.nav("track", "backend").click();
+    cy.nav("track", "backend").should("have.attr", "aria-expanded", "true");
+    cy.nav("track", "frontend").should("have.attr", "aria-expanded", "false");
+    cy.wait(400);
+    cy.nav("track", "backend").should("have.attr", "aria-expanded", "true");
+    cy.nav("track", "frontend").should("have.attr", "aria-expanded", "false");
+  });
 });
