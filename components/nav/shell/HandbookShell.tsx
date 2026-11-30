@@ -23,6 +23,7 @@ import {
   useHandbookMobileViewport,
   useMobileNav,
 } from "../hooks/useMobileNav";
+import { useHealClientTopicLeafPath } from "../hooks/useHealClientTopicLeafPath";
 import { useResetMainScroll } from "../hooks/useResetMainScroll";
 import { dispatchSidebarCollapseAll } from "../hooks/useSidebarOpen";
 import { useSidebarCollapsed } from "../hooks/useSidebarCollapsed";
@@ -188,6 +189,7 @@ export function HandbookShell({
     : SIDEBAR_DESKTOP_OPEN;
   useApplyPendingHash();
   useResetMainScroll();
+  useHealClientTopicLeafPath();
 
   return (
     <HandbookMobileNavProvider navOpen={navOpen}>

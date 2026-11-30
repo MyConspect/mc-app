@@ -1,5 +1,8 @@
 import { activeNavHashId } from "@/lib/nav/activeNavHashId";
-import { conceptIdFromPathname } from "@/lib/nav/conceptPath";
+import {
+  conceptIdFromPathname,
+  stripTopicLeafHashFragment,
+} from "@/lib/nav/conceptPath";
 import {
   handbookNavHashForOpenState,
   shouldUsePendingNavPath,
@@ -48,14 +51,14 @@ export function selectHandbookNav(
     pendingHash,
     usePending,
   );
-  const rawConceptId = hashIdFrom(navOpenHash);
-  const fromPath = conceptIdFromPathname(
-    usePending ? pendingPathname : committedPathname,
-    topicConcepts,
+  const locationPathname = usePending ? pendingPathname : committedPathname;
+  const rawConceptId = stripTopicLeafHashFragment(
+    locationPathname,
+    hashIdFrom(navOpenHash),
   );
+  const fromPath = conceptIdFromPathname(locationPathname, topicConcepts);
   const activeConceptId =
-    fromPath ||
-    activeNavHashId(rawConceptId, topicConcepts);
+    fromPath || activeNavHashId(rawConceptId, topicConcepts);
 
   return {
     pathname: committedPathname,

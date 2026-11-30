@@ -4,9 +4,17 @@ import { setPendingNav } from "./state/handbookNavStore";
 import { resolveHandbookPathHash } from "./state/handbookHrefResolve";
 
 /** Queue optimistic pathname/hash only (Next `<Link>` still performs navigation). */
-export function queueHandbookNavigate(href: string, currentPath?: string): void {
+export function queueHandbookNavigate(
+  href: string,
+  currentPath?: string,
+): void {
   const { pathname, hash } = resolveHandbookPathHash(href, currentPath);
-  setPendingNav(pathname, hash);
+  setPendingNav(
+    pathname,
+    hash,
+    currentPath ??
+      (typeof window !== "undefined" ? window.location.pathname : undefined),
+  );
 }
 
 /**

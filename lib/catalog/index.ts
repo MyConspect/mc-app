@@ -4060,6 +4060,9 @@ export function multiTopicClusterIndexTopic(
   subject: Subject,
   cluster: TopicCluster,
 ): Topic | undefined {
+  if (isTrackQuestionCluster(cluster.id)) {
+    return undefined;
+  }
   const topics = topicsForCluster(subject, cluster.id);
   if (topics.length <= 1) {
     return undefined;

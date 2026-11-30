@@ -5,10 +5,7 @@ import type {
   NavSubject,
   NavTopic,
 } from "@/lib/nav";
-import {
-  resolveConceptId,
-  resolveConceptIdStrict,
-} from "@/lib/nav/conceptHash";
+import { resolveConceptId, resolveNavConceptId } from "@/lib/nav/conceptHash";
 import { isConceptGroupSectionId } from "@/lib/nav/conceptGroupSection";
 import { navSubjectClusters } from "@/lib/nav/subjectClusters";
 import { areRedundantNavTitles, sameTitle } from "@/lib/nav/navUtils";
@@ -24,12 +21,12 @@ export function conceptById(
   }
   return (
     concepts.find((concept) => concept.id === id) ??
-    concepts.find((concept) => concept.id === resolveConceptId(id, concepts))
+    concepts.find((concept) => concept.id === resolveNavConceptId(id, concepts))
   );
 }
 
 function topicTreeHasConcept(topic: NavTopic, hashId: string): boolean {
-  if (resolveConceptIdStrict(hashId, topic.concepts).length > 0) {
+  if (resolveNavConceptId(hashId, topic.concepts).length > 0) {
     return true;
   }
   for (const nested of topic.nestedTopics ?? []) {
@@ -125,7 +122,7 @@ export function clusterHasActiveConceptOnPath(
     return false;
   }
   const conceptId =
-    resolveConceptIdStrict(
+    resolveNavConceptId(
       hashId,
       clusterNavTopicRoots(cluster).flatMap((topic) => topic.concepts),
     ) || hashId;

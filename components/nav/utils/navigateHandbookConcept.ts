@@ -1,6 +1,9 @@
 import {
   conceptHref,
   conceptPathHref,
+  conceptIdFromPathname,
+  isConceptLeafPathname,
+  sameHandbookTopicPath,
   splitHref,
   splitTopicAndConceptPath,
 } from "@/lib/nav";
@@ -10,6 +13,8 @@ import { hashIdFrom } from "@/lib/nav/navUtils";
 import { closeNavWhenLeafConcept } from "../context/sidebarContext";
 import { isActiveHref } from "./location/active";
 import { navigateHandbook } from "../navigateHandbook";
+import { resolveHandbookHref } from "../state/handbookHrefResolve";
+import { applySameTopicConceptPath } from "./hash";
 
 export type NavigateHandbookConceptInput = {
   /** Catalog topic href (logical, may omit section segment). */
@@ -51,6 +56,26 @@ export function navigateHandbookConcept(
     const topicBase = split ? withLocale(locale, split.topicPath) : topicHref;
     const target =
       sectionId.length > 0 ? href : conceptPathHref(topicBase, conceptId);
+    const { pathname: targetPathname } = splitHref(
+      resolveHandbookHref(target, committedPathname),
+    );
+    const softPath =
+      sectionId.length === 0 &&
+      isConceptLeafPathname(targetPathname) &&
+      sameHandbookTopicPath(committedPathname, targetPathname);
+    if (softPath) {
+      const fromConceptId =
+        conceptIdFromPathname(committedPathname) ||
+        hashIdFrom(typeof window !== "undefined" ? window.location.hash : "");
+      applySameTopicConceptPath(
+        targetPathname,
+        conceptId,
+        fromConceptId,
+        scroll,
+      );
+      closeNavWhenLeafConcept(conceptId, onNavigate);
+      return;
+    }
     navigateHandbook(target, committedPathname, goToPath, followOptions);
     closeNavWhenLeafConcept(conceptId, onNavigate);
     return;

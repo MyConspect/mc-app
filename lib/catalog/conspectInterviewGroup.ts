@@ -24,3 +24,10 @@ export function filterConspectTheoryOutline<T extends ConspectOutlineEntry>(
 ): readonly T[] {
   return outline.filter((entry) => !isConspectInterviewOutlineEntry(entry));
 }
+
+/** Study blocks in a mixed file — shown under Interviews, not Conspect. */
+export function filterInterviewOutline<T extends ConspectOutlineEntry>(
+  outline: readonly T[],
+): readonly T[] {
+  return outline.filter((entry) => isConspectInterviewOutlineEntry(entry));
+}

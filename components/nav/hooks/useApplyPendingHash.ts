@@ -1,7 +1,8 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { usePathname } from "next/navigation";
+import { setClientPathname } from "../state/handbookNavStore";
 import {
   dispatchHashChange,
   getHash,
@@ -10,6 +11,15 @@ import {
 
 export function useApplyPendingHash() {
   const pathname = usePathname() ?? "/";
+
+  useEffect(() => {
+    const onPopState = () => {
+      setClientPathname(window.location.pathname);
+      dispatchHashChange();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useLayoutEffect(() => {
     const hash = takePendingHashForPath(pathname);

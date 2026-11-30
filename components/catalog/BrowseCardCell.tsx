@@ -10,6 +10,11 @@ import {
 import type { CardGridVariant } from "./CardGrid";
 import type { CardItem } from "./CardGrid";
 import { BROWSE_LIST_LINK, BROWSE_LIST_ROW } from "./catalogListStyles";
+import { conceptGroupDisplayLabel } from "@/lib/nav/conceptGroupSection";
+
+function conceptIndexItemTitle(title: string): string {
+  return conceptGroupDisplayLabel(title);
+}
 
 function ConceptIndexListRow({ item }: { item: CardItem }) {
   return (
@@ -20,7 +25,7 @@ function ConceptIndexListRow({ item }: { item: CardItem }) {
       <Link href={item.href} className={CONCEPT_INDEX_LINK}>
         <span aria-hidden="true" className={CONCEPT_INDEX_DOT_INTERACTIVE} />
         <span className="min-w-0 transition-colors group-hover:text-yellow-500 dark:group-hover:text-yellow-300">
-          <SearchHighlightedText text={item.title} />
+          <SearchHighlightedText text={conceptIndexItemTitle(item.title)} />
         </span>
       </Link>
     </li>
@@ -44,7 +49,7 @@ export function BrowseCardCell({
       className={`${BROWSE_LIST_ROW}${item.id ? " scroll-mt-24" : ""}`}
     >
       <Link href={item.href} className={BROWSE_LIST_LINK}>
-        <SearchHighlightedText text={item.title} />
+        <SearchHighlightedText text={conceptIndexItemTitle(item.title)} />
       </Link>
     </li>
   );

@@ -5,7 +5,15 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { shouldUsePendingNavPath } from "@/lib/nav/pendingHighlight";
 import { useTopicNavConcepts } from "@/components/topic/context/TopicNavConceptsContext";
 import { selectHandbookNav } from "../state/handbookNavSelectors";
-import { syncPendingFromRouter } from "../state/handbookNavStore";
+import {
+  reconcileClientPathWithRouter,
+  syncPendingFromRouter,
+} from "../state/handbookNavStore";
+import {
+  getClientPathname,
+  getServerClientPathname,
+  subscribeClientPathname,
+} from "../state/handbookNavStore";
 import {
   getHash,
   getPendingHash,
@@ -18,7 +26,13 @@ import {
 } from "../utils/hash";
 
 export function useHandbookLocation() {
-  const pathname = usePathname() ?? "/";
+  const routerPathname = usePathname() ?? "/";
+  const clientPathname = useSyncExternalStore(
+    subscribeClientPathname,
+    getClientPathname,
+    getServerClientPathname,
+  );
+  const pathname = clientPathname || routerPathname;
   const hash = useSyncExternalStore(subscribeHash, getHash, getServerHash);
   const pendingPathname = useSyncExternalStore(
     subscribePendingPath,
@@ -33,14 +47,15 @@ export function useHandbookLocation() {
   const usePending = shouldUsePendingNavPath(pathname, pendingPathname);
 
   useLayoutEffect(() => {
+    reconcileClientPathWithRouter(routerPathname);
     syncPendingFromRouter(
-      pathname,
+      routerPathname,
       hash,
       pendingPathname,
       pendingHash,
       usePending,
     );
-  }, [pathname, hash, pendingPathname, pendingHash, usePending]);
+  }, [routerPathname, hash, pendingPathname, pendingHash, usePending]);
 
   const topicConcepts = useTopicNavConcepts();
   return useMemo(

@@ -9,7 +9,10 @@ import { catalogBlurb } from "@/lib/i18n/catalog";
 import { isBehaviorQuestionsTopic } from "@/lib/i18n/behaviorQuestions";
 import type { Locale } from "@/lib/i18n/locales";
 import type { Concept } from "@/lib/parse";
-import { filterConspectTheoryOutline } from "@/lib/catalog/conspectInterviewGroup";
+import {
+  filterConspectTheoryOutline,
+  filterInterviewOutline,
+} from "@/lib/catalog/conspectInterviewGroup";
 import type { InterviewSection, NavConcept, NavTopic } from "./types";
 
 export function sameTitle(left: string, right: string): boolean {
@@ -262,16 +265,26 @@ export function shouldHideSidebarConcepts(
 }
 
 export function filterInterviewConcepts<T extends InterviewConcept>(
-  topic: Pick<Topic, "slug"> & { readonly title?: string },
+  topic: Pick<Topic, "slug" | "grouping" | "file"> & {
+    readonly title?: string;
+  },
   concepts: readonly T[],
 ): readonly T[] {
+  if (!isInterviewSectionTopic(topic)) {
+    return concepts;
+  }
+  const interviewOutline = filterInterviewOutline(concepts);
   if (isInterviewTasksTopic(topic)) {
-    return concepts.filter((concept) => concept.interviewSection === "tasks");
+    return interviewOutline.filter(
+      (concept) => concept.interviewSection === "tasks",
+    );
   }
   if (isInterviewTopic({ slug: topic.slug, title: topic.title ?? "" })) {
-    return concepts.filter((concept) => concept.interviewSection !== "tasks");
+    return interviewOutline.filter(
+      (concept) => concept.interviewSection !== "tasks",
+    );
   }
-  return concepts;
+  return interviewOutline;
 }
 
 /** Theory topic pages and conspect hubs — drop embedded interview blocks. */

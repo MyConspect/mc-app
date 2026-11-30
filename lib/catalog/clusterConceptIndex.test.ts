@@ -20,6 +20,15 @@ test("computer-science Core hub lists Core concepts on the subject index", () =>
   assert.ok(titles.includes("Logic programming"));
 });
 
+test("data-structures hub uses grouped index rows (not title-twin link-only)", () => {
+  const dataStructures = getSubject("computer-science", "data-structures");
+  assert.ok(dataStructures);
+  assert.equal(subjectHubTitleTwinLinkOnly(dataStructures, "en"), false);
+  const algorithms = getSubject("computer-science", "algorithms");
+  assert.ok(algorithms);
+  assert.equal(subjectHubTitleTwinLinkOnly(algorithms, "en"), false);
+});
+
 test("data-structures subject hub lists concepts under each cluster", () => {
   const dataStructures = getSubject("computer-science", "data-structures");
   assert.ok(dataStructures);

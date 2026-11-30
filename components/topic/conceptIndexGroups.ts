@@ -1,4 +1,5 @@
 import type { ChromeCopy } from "@/lib/nav";
+import { conceptGroupDisplayLabel } from "@/lib/nav/conceptGroupSection";
 import type { SubjectHubConcept } from "@/lib/catalog/subjectHubConcepts";
 
 export type ConceptGroup = {
@@ -7,7 +8,10 @@ export type ConceptGroup = {
   readonly concepts: SubjectHubConcept[];
 };
 
-function groupLabel(concept: SubjectHubConcept, chrome: ChromeCopy): string | null {
+function groupLabel(
+  concept: SubjectHubConcept,
+  chrome: ChromeCopy,
+): string | null {
   if (concept.group) {
     return concept.group;
   }
@@ -117,5 +121,6 @@ export function interviewGroupDisplayTitle(
   if (subjectTitle?.trim()) {
     title = stripSubjectRedundancy(title, subjectTitle);
   }
-  return title || label;
+  const resolved = title || label;
+  return conceptGroupDisplayLabel(resolved);
 }

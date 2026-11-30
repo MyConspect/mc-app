@@ -22,6 +22,17 @@ function resolveConceptIdCompactOnly(
   return "";
 }
 
+/**
+ * Nav path segments, `activeConceptId`, folds, and highlights — exact id + compact
+ * equality only. Prefer this over `resolveConceptId` for any chrome decision.
+ */
+export function resolveNavConceptId(
+  idOrSegment: string,
+  concepts: readonly { readonly id: string }[],
+): string {
+  return resolveConceptIdStrict(idOrSegment, concepts);
+}
+
 /** Exact + compact equality only — for cross-topic sidebar / cluster active checks. */
 export function resolveConceptIdStrict(
   hashId: string,
@@ -36,7 +47,11 @@ export function resolveConceptIdStrict(
   return resolveConceptIdCompactOnly(hashId, concepts);
 }
 
-/** Map a URL hash to a concept id (exact, then unique hyphen-insensitive match). */
+/**
+ * Map a URL hash to a concept id (exact, compact, then unique prefix match).
+ * Use for search, inbound link typos, and main-content resolution — not sidebar
+ * path/highlight (use `resolveNavConceptId`).
+ */
 export function resolveConceptId(
   hashId: string,
   concepts: readonly { readonly id: string }[],

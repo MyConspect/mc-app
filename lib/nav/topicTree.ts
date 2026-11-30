@@ -1,6 +1,7 @@
 import { stripLocalePrefix } from "@/lib/i18n/paths";
 import { handbookLogicalPathname } from "@/lib/i18n/sectionPaths";
-import { resolveConceptId } from "./conceptHash";
+import { splitTopicAndConceptPath } from "./conceptPath";
+import { resolveNavConceptId } from "./conceptHash";
 import { isConceptGroupSectionId } from "./conceptGroupSection";
 import type { NavTopic } from "./types";
 
@@ -8,20 +9,38 @@ function navHrefMatches(pathname: string, href: string): boolean {
   return handbookLogicalPathname(pathname) === handbookLogicalPathname(href);
 }
 
-function navConceptPathOnTopic(pathname: string, topic: NavTopic): boolean {
+export function navConceptPathOnTopic(
+  pathname: string,
+  topic: NavTopic,
+): boolean {
   const current = handbookLogicalPathname(pathname);
   const target = handbookLogicalPathname(topic.href);
   const targetPath = stripLocalePrefix(target).path;
   const currentPath = stripLocalePrefix(current).path;
-  if (!currentPath.startsWith(`${targetPath}/`)) {
-    return false;
-  }
-  const segment = currentPath.slice(targetPath.length + 1);
-  if (!segment || segment.includes("/") || isConceptGroupSectionId(segment)) {
-    return false;
-  }
   const concepts = flattenNavTopics(topic).flatMap((row) => row.concepts);
-  return resolveConceptId(segment, concepts).length > 0;
+
+  function conceptSegmentMatches(segment: string): boolean {
+    return (
+      segment.length > 0 &&
+      !segment.includes("/") &&
+      !isConceptGroupSectionId(segment) &&
+      resolveNavConceptId(segment, concepts).length > 0
+    );
+  }
+
+  if (currentPath.startsWith(`${targetPath}/`)) {
+    const segment = currentPath.slice(targetPath.length + 1);
+    return conceptSegmentMatches(segment);
+  }
+
+  const split = splitTopicAndConceptPath(pathname);
+  if (!split || !conceptSegmentMatches(split.conceptSegment)) {
+    return false;
+  }
+  const hubPath = stripLocalePrefix(
+    handbookLogicalPathname(split.topicPath),
+  ).path;
+  return targetPath === hubPath || targetPath.startsWith(`${hubPath}/`);
 }
 
 export function flattenNavTopics(topic: NavTopic): readonly NavTopic[] {

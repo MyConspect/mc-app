@@ -3,6 +3,10 @@ export { resolveConceptId } from "./conceptHash";
 export {
   conceptPathHref,
   conceptIdFromPathname,
+  handbookTopicKey,
+  isCatalogTopicLeafPath,
+  isConceptLeafPathname,
+  sameHandbookTopicPath,
   splitTopicAndConceptPath,
 } from "./conceptPath";
 export {

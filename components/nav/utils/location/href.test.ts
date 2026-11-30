@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { NavCluster } from "@/lib/nav";
-import { clusterTrailCrumbHrefs, crumbHrefForPathname } from "./href";
+import {
+  clusterTrailCrumbHrefs,
+  crumbHrefForPathname,
+  hrefPathMatchesHighlight,
+} from "./href";
 
 test("crumbHrefForPathname prefixes conspect paths from logical pathname", () => {
   assert.equal(
@@ -12,9 +16,23 @@ test("crumbHrefForPathname prefixes conspect paths from logical pathname", () =>
 
 test("crumbHrefForPathname keeps interviews section on prefixed pathname", () => {
   assert.equal(
-    crumbHrefForPathname("/frontend/js-interview", "/en/interviews/frontend/js-interview"),
+    crumbHrefForPathname(
+      "/frontend/js-interview",
+      "/en/interviews/frontend/js-interview",
+    ),
     "/en/interviews/frontend/js-interview",
   );
+});
+
+test("hrefPathMatchesHighlight rejects hash rows on bare topic URL", () => {
+  const path = "/en/conspect/backend/nodejs/core";
+  const section = "concept-group-node-runtime-core";
+  assert.equal(hrefPathMatchesHighlight(path, "", path, `#${section}`), false);
+  assert.equal(
+    hrefPathMatchesHighlight(path, section, path, `#${section}`),
+    true,
+  );
+  assert.equal(hrefPathMatchesHighlight(path, "", path, ""), true);
 });
 
 test("clusterTrailCrumbHrefs prefixes cluster trail hrefs", () => {

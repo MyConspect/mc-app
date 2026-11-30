@@ -1,6 +1,8 @@
 import { isTrackId } from "@/lib/catalog";
 import { handbookLogicalPathname } from "@/lib/i18n/sectionPaths";
+import { sameHandbookTopicPath } from "@/lib/nav/conceptPath";
 import { hashIdFrom } from "@/lib/nav/navUtils";
+import { getPendingDepartureTrack } from "./handbookPending";
 import { inferNavRootSection } from "./sections";
 import { readPersistedNavRootSection } from "./rootSectionPreference";
 
@@ -80,9 +82,17 @@ export function shouldUsePendingNavPath(
   const committed = handbookLogicalPathname(committedPath);
   const pending = handbookLogicalPathname(pendingPath);
   if (isCrossTrackNav(committed, pending)) {
+    const departureTrack = getPendingDepartureTrack();
+    if (departureTrack) {
+      const committedTrack = trackRelativeSegments(committed)[0];
+      return committedTrack === departureTrack;
+    }
     return true;
   }
   if (committed === pending) {
+    return true;
+  }
+  if (sameHandbookTopicPath(committed, pending)) {
     return true;
   }
   /** Optimistic highlight while navigating deeper than the current URL. */

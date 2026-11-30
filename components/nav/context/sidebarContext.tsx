@@ -5,6 +5,8 @@ import type { TrackId } from "@/lib/catalog";
 import type { NavRootSectionId, SearchMode } from "@/lib/nav";
 import { isHandbookMobileViewport } from "../hooks/useMobileNav";
 import { hashIdFrom } from "@/lib/nav/navUtils";
+import { conceptIdFromPathname } from "@/lib/nav/conceptPath";
+import { getClientPathname } from "../state/handbookNavStore";
 import { getPendingHash } from "../utils/hash";
 import type { NavLocation } from "../utils/location";
 
@@ -14,6 +16,7 @@ export {
   navHighlightOffRouteDrill,
   navPathHighlighted,
   navPathHighlightedForTrack,
+  navConceptGroupRowHighlight,
   navPathPinned,
   navPathPinnedForTrack,
   navTopicRowFocusedHighlight,
@@ -291,9 +294,16 @@ export function closeNavWhenLeafConcept(
     const domId = document.documentElement.dataset.conceptHash ?? "";
     const hashId = hashIdFrom(window.location.hash);
     const pendingId = hashIdFrom(getPendingHash());
+    const pathId = conceptIdFromPathname(
+      getClientPathname() || window.location.pathname,
+      undefined,
+    );
     return (
       conceptId.length > 0 &&
-      (domId === conceptId || hashId === conceptId || pendingId === conceptId)
+      (domId === conceptId ||
+        hashId === conceptId ||
+        pendingId === conceptId ||
+        pathId === conceptId)
     );
   };
 
@@ -351,7 +361,11 @@ export function rowClass(active: boolean, sticky = false, indentClass = "") {
 }
 
 /** Nested folds under subject (cluster, topic, section) — quieter than track/subject. */
-export function rowClassNested(active: boolean, sticky = false, indentClass = "") {
+export function rowClassNested(
+  active: boolean,
+  sticky = false,
+  indentClass = "",
+) {
   return navRowClass({ nested: true, active, sticky, indentClass });
 }
 

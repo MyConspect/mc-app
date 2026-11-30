@@ -9,6 +9,7 @@ import {
   committedLocation,
   getPendingNav,
   pendingPathMatches,
+  setClientPathname,
   setPendingNav,
   takePendingHashForPath as takePendingHashFromStore,
 } from "../state/handbookNavStore";
@@ -180,6 +181,41 @@ export function armSuppressNextConceptHash(): void {
 
 function markConceptNavFromChrome(): void {
   armSuppressNextConceptHash();
+}
+
+/**
+ * Same-topic path concept: update URL without an RSC round-trip (sidebar leaf hops).
+ */
+export function applySameTopicConceptPath(
+  pathname: string,
+  conceptId: string,
+  fromConceptId: string,
+  scroll = true,
+): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  markConceptNavFromChrome();
+  const nextHash = window.location.hash;
+  const url = `${pathname}${window.location.search}${nextHash}`;
+  maybeRecordConceptNav(pathname, fromConceptId, conceptId);
+  if (
+    `${window.location.pathname}${window.location.search}${window.location.hash}` !==
+    url
+  ) {
+    window.history.pushState(window.history.state, "", url);
+  }
+  if (nextHash.length > 0) {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${pathname}${window.location.search}`,
+    );
+  }
+  document.documentElement.dataset.conceptHash = conceptId;
+  setClientPathname(pathname);
+  clearPendingNav();
+  dispatchHashChange(scroll);
 }
 
 export function applySameTopicConceptHash(

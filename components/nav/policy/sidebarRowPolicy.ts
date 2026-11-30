@@ -107,6 +107,21 @@ export function navPathHighlighted(
   return highlighted || (onPath && stackPathPins);
 }
 
+/**
+ * Markdown / intro concept-group header: pill when the group hash is open,
+ * not when a child concept path is active (desktop stack keeps rail via `data-nav-path`).
+ */
+export function navConceptGroupRowHighlight(
+  groupFocused: boolean,
+  descendantOnPath: boolean,
+  stackPathPins: boolean,
+): boolean {
+  if (groupFocused) {
+    return true;
+  }
+  return descendantOnPath && !stackPathPins;
+}
+
 /** Topic/topic-fold row: fold drill counts as focused; URL `active` always counts. */
 export function navTopicRowFocusedHighlight(
   isHit: boolean,

@@ -64,8 +64,10 @@ import {
   isNavSectionCollapsible,
   isNavSectionOpen,
   sectionKey,
+  hrefPathMatchesHighlight,
   isActiveHref,
-  isConceptActiveOnPage,
+  isConceptLinkActive,
+  navTopicRowIsLeafAtPath,
   closedSubjectKey,
   isOnSubjectPath,
   isSubjectForceClosed,
@@ -122,14 +124,17 @@ import {
   conspectSubjectHubSectionWithConcepts,
   navSidebarSchema,
 } from "@/lib/nav/conspectSidebar";
+import { resolveConceptId, resolveNavConceptId } from "@/lib/nav/conceptHash";
 import {
-  resolveConceptId,
-  resolveConceptIdStrict,
-} from "@/lib/nav/conceptHash";
+  conceptIdFromPathname,
+  isConceptLeafPathname,
+} from "@/lib/nav/conceptPath";
+import { isPathConceptOnTopic } from "@/lib/nav/pathConceptOnTopic";
 import {
   closeNavSoon,
   navAncestorPathHighlightForTrack,
   navClusterSubjectHubMobileHighlight,
+  navConceptGroupRowHighlight,
   navPathHighlightedForTrack,
   navTopicRowFocusedHighlight,
   navTrackSubjectPathHighlightForTrack,
@@ -167,7 +172,7 @@ function navConceptListHasActiveId(
   if (concepts.some((concept) => concept.id === activeConceptId)) {
     return true;
   }
-  const resolved = resolveConceptIdStrict(activeConceptId, concepts);
+  const resolved = resolveNavConceptId(activeConceptId, concepts);
   return (
     resolved.length > 0 && concepts.some((concept) => concept.id === resolved)
   );
@@ -428,7 +433,7 @@ function RowTitle({
 }) {
   return (
     <SidebarHighlightedText
-      text={text}
+      text={conceptGroupDisplayLabel(text)}
       query={query}
       className="min-w-0 flex-1 leading-snug"
     />
@@ -528,7 +533,10 @@ export const ConceptLink = memo(function ConceptLink({
     >
       <span className="flex items-center justify-between gap-2">
         <span className="min-w-0 leading-snug">
-          <SidebarHighlightedText text={concept.title} query={query} />
+          <SidebarHighlightedText
+            text={conceptGroupDisplayLabel(concept.title)}
+            query={query}
+          />
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
           {snippet ? (
@@ -652,10 +660,23 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
   const key = clusterKey(topicPath, sectionId);
   const { clusterKey: openClusterKey, topicHref: openTopicHref } =
     fold(trackId);
+  const pathLeafConceptId =
+    !searching && isConceptLeafPathname(highlightPathname)
+      ? conceptIdFromPathname(highlightPathname, concepts)
+      : "";
+  const childActiveConceptId = pathLeafConceptId || activeConceptId;
   const childConceptActive =
     !searching &&
-    isActiveHref(highlightPathname, topicPath) &&
-    navConceptListHasActiveId(concepts, activeConceptId);
+    childActiveConceptId.length > 0 &&
+    navConceptListHasActiveId(concepts, childActiveConceptId) &&
+    (isActiveHref(highlightPathname, topicPath) ||
+      (pathLeafConceptId.length > 0 &&
+        isPathConceptOnTopic(
+          highlightPathname,
+          topic.href,
+          pathLeafConceptId,
+          concepts,
+        )));
   const onTopicCommitted =
     isActiveHref(committedPathname, topicPath) ||
     navTopicTreeContainsHref(topic, committedPathname) ||
@@ -679,13 +700,12 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
     searching || groupFoldOpen || groupHashActive || childConceptActive;
   const isHitCluster =
     first?.pathname === topicPath && first.hash === `#${sectionId}`;
-  const onPath = !searching && (groupHashActive || childConceptActive);
-  const groupAncestorActive =
-    isHitCluster || groupHashActive || childConceptActive;
+  const groupOnPath = !searching && (groupHashActive || childConceptActive);
+  const groupRowFocused = isHitCluster || groupHashActive;
   const pinPath = navPathPinnedForTrack(
     trackId,
     routeTrackId,
-    onPath,
+    groupOnPath,
     groupHashActive,
     stackPathPins,
   );
@@ -755,21 +775,29 @@ const ConceptGroupRow = memo(function ConceptGroupRow({
         className={`${
           trackRailStepOne
             ? rowClass(
-                navAncestorPathHighlightForTrack(
+                navPathHighlightedForTrack(
                   trackId,
                   routeTrackId,
-                  groupAncestorActive,
-                  onPath,
+                  navConceptGroupRowHighlight(
+                    groupRowFocused,
+                    groupOnPath,
+                    stackPathPins,
+                  ),
+                  false,
                   stackPathPins,
                 ),
                 pinPath,
               )
             : rowClassNested(
-                navAncestorPathHighlightForTrack(
+                navPathHighlightedForTrack(
                   trackId,
                   routeTrackId,
-                  groupAncestorActive,
-                  onPath,
+                  navConceptGroupRowHighlight(
+                    groupRowFocused,
+                    groupOnPath,
+                    stackPathPins,
+                  ),
+                  false,
                   stackPathPins,
                 ),
                 pinPath,
@@ -833,11 +861,12 @@ function ConceptFlatLinks({
   return (
     <>
       {visible.map((concept, index) => {
-        const conceptActive = isConceptActiveOnPage(
+        const conceptActive = isConceptLinkActive(
           highlightPathname,
           topic.href,
           concept.id,
           activeConceptId,
+          concepts,
         );
         const isFirstConcept =
           first !== null &&
@@ -1221,6 +1250,7 @@ export const TopicRow = memo(function TopicRow({
   const sectionId = useSidebarFoldScope();
   const navHref = withHandbookSection(linkHref ?? topic.href, sectionId);
   const { pathname: navHrefPath, hash: navHrefHash } = splitHref(navHref);
+  const topicHrefParts = splitHref(topic.href);
   const onSubjectHub =
     navKind === "cluster" &&
     Boolean(navId) &&
@@ -1274,16 +1304,40 @@ export const TopicRow = memo(function TopicRow({
     isActiveHref(highlightPathname, topic.href) &&
     navHrefHash.length > 0;
   const onTopicPage =
-    isActiveHref(highlightPathname, navTopic.href) ||
-    isActiveHref(highlightPathname, topic.href) ||
-    navTopicTreeContainsHref(navTopic, highlightPathname);
+    hrefPathMatchesHighlight(
+      highlightPathname,
+      activeConceptId,
+      navHrefPath,
+      navHrefHash,
+    ) ||
+    hrefPathMatchesHighlight(
+      highlightPathname,
+      activeConceptId,
+      topicHrefParts.pathname,
+      topicHrefParts.hash,
+    ) ||
+    (navHrefHash.length === 0 &&
+      topicHrefParts.hash.length === 0 &&
+      navTopicTreeContainsHref(navTopic, highlightPathname));
   const clusterHubIndexAtLeaf =
     clusterHubIndexTopic &&
     activeConceptId.length === 0 &&
     isActiveHref(highlightPathname, navTopic.href);
   const active = isSubjectHubSectionRow
     ? hubClusterActive || hubConceptActive
-    : (!clusterHubIndexAtLeaf && isActiveHref(highlightPathname, topic.href)) ||
+    : (!clusterHubIndexAtLeaf &&
+        (hrefPathMatchesHighlight(
+          highlightPathname,
+          activeConceptId,
+          navHrefPath,
+          navHrefHash,
+        ) ||
+          hrefPathMatchesHighlight(
+            highlightPathname,
+            activeConceptId,
+            topicHrefParts.pathname,
+            topicHrefParts.hash,
+          ))) ||
       hubClusterActive ||
       hubConceptActive;
   const isHitTopic =
@@ -1333,10 +1387,16 @@ export const TopicRow = memo(function TopicRow({
     openClusterKey,
     sectionId,
   );
+  const pathLeafConceptId =
+    !searching && isConceptLeafPathname(highlightPathname)
+      ? conceptIdFromPathname(highlightPathname, sidebarConcepts)
+      : "";
+  const effectiveActiveConceptId = pathLeafConceptId || activeConceptId;
   const childConceptActive =
     !searching &&
-    topicOnScopePage &&
-    topicHasActiveSectionOrConcept(sidebarConcepts, activeConceptId);
+    effectiveActiveConceptId.length > 0 &&
+    topicHasActiveSectionOrConcept(sidebarConcepts, effectiveActiveConceptId) &&
+    navTopicRowIsLeafAtPath(navTopic, highlightPathname);
   /** Intro concept groups share `topic.href` with the subject hub URL — never key off `openTopicHref` alone. */
   const topicFoldOpen = onSubjectHub
     ? hubClusterOpen ||
@@ -1345,7 +1405,13 @@ export const TopicRow = memo(function TopicRow({
       nestedOpen ||
       nestedOnPath ||
       (showTopicFold && openTopicHrefMatches(openTopicHref, navTopic.href))
-    : isActiveHref(committedPathname, navTopic.href) ||
+    : (hrefPathMatchesHighlight(
+        committedPathname,
+        activeConceptId,
+        navHrefPath,
+        navHrefHash,
+      ) &&
+        navHrefHash.length === 0) ||
       openTopicHrefMatches(openTopicHref, navTopic.href) ||
       topicGroupOpen ||
       nestedOpen ||
@@ -1371,9 +1437,12 @@ export const TopicRow = memo(function TopicRow({
           hasConceptGroups &&
           (topicFoldOpen || topicGroupOpen || childConceptActive)) ||
         (onSubjectHub && (hubClusterOpen || hubConceptActive));
+  const topicLeafAtPath = navTopicRowIsLeafAtPath(navTopic, highlightPathname);
   const topicRowFocused = navTopicRowFocusedHighlight(
     isHitTopic,
-    active || childConceptActive || (topicScopeActive && topicOnScopePage),
+    active ||
+      childConceptActive ||
+      (topicScopeActive && topicOnScopePage && topicLeafAtPath),
     topicDrillFocused,
   );
   const topicAncestorActive =
@@ -1566,7 +1635,7 @@ export const TopicRow = memo(function TopicRow({
         aria-current={active ? "page" : undefined}
         aria-expanded={showTopicFold ? topicOpen : undefined}
         className={`${(compact ? rowClassNested : rowClass)(
-          navAncestorPathHighlightForTrack(
+          navPathHighlightedForTrack(
             trackId,
             routeTrackId,
             topicFoldHighlighted,
@@ -1978,11 +2047,18 @@ export const ClusterRow = memo(function ClusterRow({
       cluster.topics.some((topic) =>
         navTopicTreeContainsHref(topic, pathname),
       ));
+  const navigateHrefParts = splitHref(navigateHref);
   const topicMatchesPath =
-    isActiveHref(highlightPathname, navigateHref) ||
-    cluster.topics.some((topic) =>
-      navTopicTreeContainsHref(topic, highlightPathname),
-    );
+    hrefPathMatchesHighlight(
+      highlightPathname,
+      activeConceptId,
+      navigateHrefParts.pathname,
+      navigateHrefParts.hash,
+    ) ||
+    (!isConceptGroupSectionId(cluster.id) &&
+      cluster.topics.some((topic) =>
+        navTopicTreeContainsHref(topic, highlightPathname),
+      ));
   const hashMatchesCluster = clusterHashMatchesRow(cluster.id, activeConceptId);
   const active =
     (onHub && hashMatchesCluster) || (onTopicPage && hashMatchesCluster);
@@ -2200,9 +2276,12 @@ export const ClusterRow = memo(function ClusterRow({
             const dedicatedTopicFromHub =
               !isConceptGroupSectionId(cluster.id) &&
               !isActiveHref(subjectPath, clusterTargetPath);
+            const hubClusterFoldVisuallyOpen =
+              !searching && (openClusterKey === key || clusterToggleOpen);
             if (
-              dedicatedTopicFromHub ||
-              !isActiveHref(navCommittedPath, clusterTargetPath)
+              (dedicatedTopicFromHub ||
+                !isActiveHref(navCommittedPath, clusterTargetPath)) &&
+              !hubClusterFoldVisuallyOpen
             ) {
               const drillHref = multiTopicCatalogCluster
                 ? multiTopicClusterDrillHref(cluster)
@@ -2222,9 +2301,6 @@ export const ClusterRow = memo(function ClusterRow({
                 conspectClusterExpandsInSidebar(cluster) ||
                   (cluster.nestedClusters?.length ?? 0) > 0,
               );
-              return;
-            }
-            if (multiTopicCatalogCluster) {
               return;
             }
             const childConceptGroupFocused =
@@ -2309,9 +2385,6 @@ export const ClusterRow = memo(function ClusterRow({
           );
           if (onCatalogTopicPage && !onHub) {
             event.preventDefault();
-            if (multiTopicCatalogCluster) {
-              return;
-            }
             const titleTwinOnTopicPage =
               (cluster.nestedClusters?.length ?? 0) > 0 &&
               !isConceptGroupSectionId(cluster.id);
@@ -2458,11 +2531,10 @@ export const ClusterRow = memo(function ClusterRow({
             isHitCluster ||
               active ||
               clusterFoldDrillHighlight ||
-              hubConceptActive ||
-              topicPathPinsRow ||
               clusterSubjectHubMobileHighlight ||
               clusterFoldOpen ||
-              topicMatchesPath,
+              (stackPathPins &&
+                (hubConceptActive || topicPathPinsRow || topicMatchesPath)),
             onPath,
             stackPathPins,
           ),

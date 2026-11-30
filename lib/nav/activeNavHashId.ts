@@ -1,5 +1,5 @@
 import { isConceptGroupSectionId } from "./conceptGroupSection";
-import { resolveConceptId } from "./conceptHash";
+import { resolveNavConceptId } from "./conceptHash";
 import { parseHandbookHashFragment } from "./handbookHash";
 
 /**
@@ -22,7 +22,7 @@ export function activeNavHashId(
     return conceptRaw;
   }
   const resolved = topicConcepts
-    ? resolveConceptId(conceptRaw, topicConcepts)
+    ? resolveNavConceptId(conceptRaw, topicConcepts)
     : "";
   return resolved || conceptRaw;
 }

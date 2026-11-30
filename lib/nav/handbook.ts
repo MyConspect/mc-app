@@ -281,6 +281,7 @@ function subjectNavEntry(
         let nestedClusters: NavCluster[] | undefined;
         const indexCatalogTopic =
           clusterDefinition &&
+          !isQuestionCluster(cluster.id) &&
           multiTopicClusterIndexTopic(subject, clusterDefinition);
         if (clusterDefinition && indexCatalogTopic && topics.length > 1) {
           const multiTopicNested = multiTopicClusterMarkdownNestedClusters(

@@ -5,6 +5,7 @@ import { navGroupsForRootSection } from "@/lib/nav/sections";
 import {
   clusterKey,
   isConceptActiveOnPage,
+  isConceptLinkActive,
   isOnSubjectPath,
   locationForPath,
 } from "./active";
@@ -70,6 +71,9 @@ describe("isConceptActiveOnPage", () => {
 
   it("matches concept on path URL under the topic", () => {
     const topicHref = "/en/computer-science/intro";
+    const introConcepts = [
+      { id: "programming", title: "Programming" },
+    ] as const;
     assert.equal(
       isConceptActiveOnPage(
         "/en/conspect/computer-science/intro/programming",
@@ -81,12 +85,119 @@ describe("isConceptActiveOnPage", () => {
     );
     assert.equal(
       isConceptActiveOnPage(
+        "/en/conspect/computer-science/intro/programming",
+        topicHref,
+        "programming",
+        "programming",
+        introConcepts,
+      ),
+      true,
+    );
+    assert.equal(
+      isConceptActiveOnPage(
         "/en/conspect/computer-science/intro/programming-paradigm",
         topicHref,
         "programming",
         "programming",
       ),
       false,
+    );
+    assert.equal(
+      isConceptActiveOnPage(
+        "/en/conspect/computer-science/intro/programming-paradigm",
+        topicHref,
+        "programming",
+        "programming",
+        introConcepts,
+      ),
+      false,
+    );
+    assert.equal(
+      isConceptActiveOnPage(
+        "/en/conspect/computer-science/intro/procedural-programming",
+        topicHref,
+        "programming",
+        "programming",
+        introConcepts,
+      ),
+      false,
+    );
+  });
+
+  it("isConceptLinkActive ignores stale activeConceptId on sibling concept paths", () => {
+    const topicHref = "/en/computer-science/intro";
+    const concepts = [
+      { id: "programming", title: "Programming" },
+      { id: "procedural-programming", title: "Procedural programming" },
+    ] as const;
+    const path = "/en/conspect/computer-science/intro/procedural-programming";
+    assert.equal(
+      isConceptLinkActive(
+        path,
+        topicHref,
+        "procedural-programming",
+        "programming",
+        concepts,
+      ),
+      true,
+    );
+    assert.equal(
+      isConceptLinkActive(
+        path,
+        topicHref,
+        "programming",
+        "programming",
+        concepts,
+      ),
+      false,
+    );
+  });
+
+  it("isConceptLinkActive follows pathname when activeConceptId is empty", () => {
+    const topicHref = "/en/computer-science/intro";
+    const concepts = [
+      { id: "programming", title: "Programming" },
+      { id: "oop-vs-fp", title: "OOP vs FP" },
+    ] as const;
+    assert.equal(
+      isConceptLinkActive(
+        "/en/conspect/computer-science/intro/oop-vs-fp",
+        topicHref,
+        "oop-vs-fp",
+        "",
+        concepts,
+      ),
+      true,
+    );
+    assert.equal(
+      isConceptLinkActive(
+        "/en/conspect/computer-science/intro/oop-vs-fp",
+        topicHref,
+        "programming",
+        "",
+        concepts,
+      ),
+      false,
+    );
+  });
+
+  it("matches hub-collapsed concept path URLs", () => {
+    const topicHref = "/en/testing/fundamentals/tests-and-aaa";
+    const concepts = [
+      {
+        id: "testing-approaches-black-box-white-box-gray-box",
+        title: "Testing approaches",
+      },
+    ] as const;
+    assert.equal(
+      isConceptActiveOnPage(
+        "/en/conspect/testing/fundamentals/testing-approaches-black-box-white-box-gray-box",
+        topicHref,
+        "testing-approaches-black-box-white-box-gray-box",
+        "testing-approaches-black-box-white-box-gray-box",
+        concepts,
+      ),
+      true,
     );
   });
 });

@@ -71,6 +71,18 @@ test("subject hub shorthand includes data-structures array", () => {
   );
 });
 
+test("subject hub shorthand includes system design task-1", () => {
+  const params = subjectHubShorthandConceptRouteParams();
+  assert.ok(
+    params.some(
+      (param) =>
+        param.track === "computer-science" &&
+        param.slug === "system-design" &&
+        param.concept === "task-1-design-url-shortener",
+    ),
+  );
+});
+
 test("subject hub shorthand resolves array to the linear topic", async () => {
   const resolved = await resolveConceptOnSubjectHubShorthand(
     "computer-science",
@@ -90,4 +102,17 @@ test("groupedConceptRouteParams is non-empty for 3-segment nav topics", () => {
   assert.ok(
     !grouped.some((param) => param.slug === "en" || param.cluster === "en"),
   );
+});
+
+test("subject hub shorthand resolves task-1 to sd-interview-tasks", async () => {
+  const resolved = await resolveConceptOnSubjectHubShorthand(
+    "computer-science",
+    "system-design",
+    "task-1-design-url-shortener",
+    "en",
+  );
+  assert.deepEqual(resolved, {
+    topicSlug: "sd-interview-tasks",
+    conceptId: "task-1-design-url-shortener",
+  });
 });

@@ -4,6 +4,7 @@ import {
   nextConceptHash,
   resolveConceptId,
   resolveConceptIdStrict,
+  resolveNavConceptId,
 } from "./conceptHash";
 
 test("resolveConceptId maps Node.js hashes that omit the extra hyphen", () => {
@@ -27,6 +28,12 @@ test("resolveConceptId maps Node.js hashes that omit the extra hyphen", () => {
   assert.equal(resolveConceptId("missing-question", concepts), "");
 });
 
+test("resolveNavConceptId matches resolveConceptIdStrict", () => {
+  const concepts = [{ id: "programming" }];
+  assert.equal(resolveNavConceptId("programming", concepts), "programming");
+  assert.equal(resolveNavConceptId("programming-paradigm", concepts), "");
+});
+
 test("resolveConceptIdStrict does not prefix-match sibling topic concepts", () => {
   const intro = [{ id: "mongodb-vs-redis-vs-clickhouse" }];
   const mongo = [{ id: "mongodb" }, { id: "mongoose-basics" }];
@@ -43,7 +50,6 @@ test("resolveConceptIdStrict does not prefix-match sibling topic concepts", () =
     "mongodb",
   );
 });
-
 
 const concepts = [
   { id: "closures", title: "Closures" },

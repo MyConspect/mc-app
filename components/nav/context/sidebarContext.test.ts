@@ -7,6 +7,7 @@ import {
   navHighlightOffRouteDrill,
   navPathHighlighted,
   navPathHighlightedForTrack,
+  navConceptGroupRowHighlight,
   navPathPinned,
   navPathPinnedForTrack,
   navTopicRowFocusedHighlight,
@@ -68,23 +69,11 @@ test("navClusterSubjectHubMobileHighlight only on subject hub when fold open", (
 
 test("navAncestorPathHighlightForTrack counts onPath on mobile for route track", () => {
   assert.equal(
-    navAncestorPathHighlightForTrack(
-      "backend",
-      "backend",
-      false,
-      true,
-      false,
-    ),
+    navAncestorPathHighlightForTrack("backend", "backend", false, true, false),
     true,
   );
   assert.equal(
-    navAncestorPathHighlightForTrack(
-      "backend",
-      "frontend",
-      false,
-      true,
-      false,
-    ),
+    navAncestorPathHighlightForTrack("backend", "frontend", false, true, false),
     false,
   );
 });
@@ -98,7 +87,10 @@ test("navTrackPathChromeActive only when open on route or section-home drill", (
 
 test("navTrackRouteActive matches route id or section-home drill", () => {
   assert.equal(navTrackRouteActive("frontend", "frontend", false), true);
-  assert.equal(navTrackRouteActive("frontend", "computer-science", false), false);
+  assert.equal(
+    navTrackRouteActive("frontend", "computer-science", false),
+    false,
+  );
   assert.equal(navTrackRouteActive(null, "frontend", true), true);
 });
 
@@ -177,6 +169,12 @@ test("navFoldExpandFromPath blocks hub and off-route path expand on desktop", ()
   );
 });
 
+test("navConceptGroupRowHighlight — child path without desktop ancestor pill", () => {
+  assert.equal(navConceptGroupRowHighlight(false, true, true), false);
+  assert.equal(navConceptGroupRowHighlight(false, true, false), true);
+  assert.equal(navConceptGroupRowHighlight(true, false, true), true);
+});
+
 test("navPathHighlightedForTrack suppresses off-route drill rows", () => {
   assert.equal(
     navPathHighlightedForTrack(
@@ -204,7 +202,10 @@ test("rowClass appends nest indent padding class", () => {
   assert.match(withIndent, /\bpl-\[11px\]/);
   assert.match(withIndent, /\bbg-yellow-50\b/);
   const withoutNestIndent = rowClass(true);
-  assert.doesNotMatch(withoutNestIndent, /\spl-(?:\[[0-9]+px\]|[234](?:\.5)?|6)\b/);
+  assert.doesNotMatch(
+    withoutNestIndent,
+    /\spl-(?:\[[0-9]+px\]|[234](?:\.5)?|6)\b/,
+  );
 });
 
 test("rowClassNested appends indent and uses nested row sizing", () => {

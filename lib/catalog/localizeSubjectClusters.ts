@@ -41,11 +41,25 @@ function clusterIsTitleTwinDedicatedLink(
   return clusterTargetHref(subject, cluster) !== clusterHref(subject, cluster);
 }
 
+const TITLE_TWIN_LINK_ONLY_EXCLUDED_SUBJECTS = new Set([
+  "computer-science:data-structures",
+  "computer-science:algorithms",
+]);
+
+function subjectTitleTwinLinkOnlyExcluded(subject: Subject): boolean {
+  return TITLE_TWIN_LINK_ONLY_EXCLUDED_SUBJECTS.has(
+    `${subject.track}:${subject.slug}`,
+  );
+}
+
 /** Node.js-style hubs: cluster headings link to topic pages (no inline concept rows). */
 export function subjectHubTitleTwinLinkOnly(
   subject: Subject,
   locale: Locale,
 ): boolean {
+  if (subjectTitleTwinLinkOnlyExcluded(subject)) {
+    return false;
+  }
   const clusters = subject.clusters.filter(
     (cluster) =>
       !isTrackQuestionCluster(cluster.id) &&

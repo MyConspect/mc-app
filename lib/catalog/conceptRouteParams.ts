@@ -4,6 +4,7 @@ import { handbookNavSections } from "@/lib/nav/handbook";
 import { isConceptGroupSectionId } from "@/lib/nav/conceptGroupSection";
 import { flattenNavTopics } from "@/lib/nav/topicTree";
 import type { NavEntry, NavTopic } from "@/lib/nav/types";
+import { pickCanonicalConceptOwnerTopicSlug } from "./conceptOwner";
 import {
   getGroupedTopic,
   getSubject,
@@ -114,7 +115,7 @@ export function subjectHubShorthandConceptRouteParams(): readonly FlatConceptPar
         if (!subject) {
           continue;
         }
-        const ownerByConcept = new Map<string, string>();
+        const ownersByConcept = new Map<string, string[]>();
         for (const cluster of subject.clusters) {
           for (const topic of topicsForCluster(subject, cluster.id)) {
             const outline = loadTopicOutline(topic, "en");
@@ -122,18 +123,19 @@ export function subjectHubShorthandConceptRouteParams(): readonly FlatConceptPar
               if (isConceptGroupSectionId(concept.id)) {
                 continue;
               }
-              const prev = ownerByConcept.get(concept.id);
-              if (prev && prev !== topic.slug) {
-                ownerByConcept.set(concept.id, "");
-                continue;
-              }
-              if (prev === undefined) {
-                ownerByConcept.set(concept.id, topic.slug);
+              const list = ownersByConcept.get(concept.id) ?? [];
+              if (!list.includes(topic.slug)) {
+                list.push(topic.slug);
+                ownersByConcept.set(concept.id, list);
               }
             }
           }
         }
-        for (const [conceptId, topicSlug] of ownerByConcept) {
+        for (const [conceptId, ownerSlugs] of ownersByConcept) {
+          const topicSlug = pickCanonicalConceptOwnerTopicSlug(
+            conceptId,
+            ownerSlugs,
+          );
           if (!topicSlug) {
             continue;
           }

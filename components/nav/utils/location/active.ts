@@ -20,9 +20,16 @@ import {
   flattenNavTopics,
   navTopicAtPath,
   navTopicTreeContainsHref,
+  navTopicTrailAtPath,
 } from "@/lib/nav/topicTree";
+import { isPathConceptOnTopic } from "@/lib/nav/pathConceptOnTopic";
 import { hashIdFrom } from "@/lib/nav/navUtils";
-import { splitTopicAndConceptPath } from "@/lib/nav/conceptPath";
+import {
+  conceptIdFromPathname,
+  conceptPathHref,
+  isConceptLeafPathname,
+  splitTopicAndConceptPath,
+} from "@/lib/nav/conceptPath";
 import { splitHref } from "@/lib/nav/search";
 import {
   getSubject,
@@ -32,7 +39,7 @@ import {
   topicFromConspectSegments,
 } from "@/lib/catalog";
 import { getGroupedTopic } from "@/lib/catalog/topicPath";
-import { resolveConceptId } from "@/lib/nav/conceptHash";
+import { resolveNavConceptId } from "@/lib/nav/conceptHash";
 import { stripLocalePrefix, withLocale } from "@/lib/i18n/paths";
 import {
   handbookLogicalPathname,
@@ -95,21 +102,77 @@ export function isConceptActiveOnPage(
   topicHref: string,
   conceptId: string,
   activeConceptId: string,
+  concepts?: readonly { readonly id: string }[],
 ): boolean {
   if (activeConceptId.length === 0 || conceptId !== activeConceptId) {
     return false;
   }
-  if (navPathsEqual(pathname, topicHref)) {
+  if (!concepts?.length) {
+    if (navPathsEqual(pathname, topicHref)) {
+      return true;
+    }
+    const split = splitTopicAndConceptPath(pathname);
+    if (!split) {
+      return false;
+    }
+    const topicPath = stripLocalePrefix(
+      handbookLogicalPathname(topicHref),
+    ).path;
+    return (
+      split.topicPath === topicPath && split.conceptSegment === activeConceptId
+    );
+  }
+  return isPathConceptOnTopic(pathname, topicHref, conceptId, concepts);
+}
+
+/** Sidebar concept row: pathname match wins; then `activeConceptId` + path rules. */
+export function isConceptLinkActive(
+  highlightPathname: string,
+  topicHref: string,
+  conceptId: string,
+  activeConceptId: string,
+  concepts?: readonly { readonly id: string }[],
+): boolean {
+  const target = conceptPathHref(topicHref, conceptId);
+  if (isActiveHref(highlightPathname, target)) {
     return true;
   }
-  const split = splitTopicAndConceptPath(pathname);
-  if (!split) {
+  if (isConceptLeafPathname(highlightPathname)) {
+    const pathConceptId = conceptIdFromPathname(highlightPathname, concepts);
+    if (pathConceptId.length > 0) {
+      if (pathConceptId !== conceptId) {
+        return false;
+      }
+      if (!concepts?.length) {
+        return true;
+      }
+      return isPathConceptOnTopic(
+        highlightPathname,
+        topicHref,
+        conceptId,
+        concepts,
+      );
+    }
+  }
+  return isConceptActiveOnPage(
+    highlightPathname,
+    topicHref,
+    conceptId,
+    activeConceptId,
+    concepts,
+  );
+}
+
+/** True when this topic row is the deepest nav match for the current pathname. */
+export function navTopicRowIsLeafAtPath(
+  topic: NavTopic,
+  pathname: string,
+): boolean {
+  const trail = navTopicTrailAtPath(topic, pathname);
+  if (!trail?.length) {
     return false;
   }
-  const topicPath = stripLocalePrefix(handbookLogicalPathname(topicHref)).path;
-  return (
-    split.topicPath === topicPath && split.conceptSegment === activeConceptId
-  );
+  return trail[trail.length - 1]?.slug === topic.slug;
 }
 
 /** True when a nested topic or concept row is the current target, not this topic link. */
@@ -516,7 +579,7 @@ function findUniqueNavConceptOwnerInSubject(
   ): boolean => {
     for (const topic of topics) {
       for (const row of flattenNavTopics(topic)) {
-        const conceptId = resolveConceptId(conceptSegment, row.concepts) || "";
+        const conceptId = resolveNavConceptId(conceptSegment, row.concepts);
         if (!conceptId) {
           continue;
         }

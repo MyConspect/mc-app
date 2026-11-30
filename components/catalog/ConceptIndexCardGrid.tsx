@@ -14,6 +14,7 @@ import { ensureConceptIndexListTitles } from "@/lib/catalog/ensureConceptIndexLi
 import { SearchHighlightedText } from "@/components/search";
 import { BrowseCardCell } from "./BrowseCardCell";
 import type { CardItem } from "./CardGrid";
+import { conceptGroupDisplayLabel } from "@/lib/nav/conceptGroupSection";
 
 const CONCEPT_INDEX_LEADING_LIST_FALLBACK_TITLE = "Overview";
 
@@ -134,7 +135,9 @@ export function ConceptIndexCardGrid({
                   href={block.heading.href}
                   className={CONCEPT_INDEX_HEADING_LINK}
                 >
-                  <SearchHighlightedText text={block.heading.title} />
+                  <SearchHighlightedText
+                    text={conceptGroupDisplayLabel(block.heading.title)}
+                  />
                 </Link>
               </h3>
             ) : null}

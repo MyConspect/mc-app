@@ -16,6 +16,7 @@ import {
 } from "./catalogListStyles";
 import type { BrowseCard } from "@/lib/catalog";
 import { ensureConceptIndexListTitles } from "@/lib/catalog/ensureConceptIndexListTitles";
+import { conceptGroupDisplayLabel } from "@/lib/nav/conceptGroupSection";
 import { sameTitle } from "@/lib/nav/navUtils";
 import {
   flatNavGroupBrowseCards,
@@ -75,24 +76,25 @@ function multiItemSection(
 ) {
   const repeatsSubjectTitle = Boolean(
     omitSubjectTitleClusterHeading &&
-      subjectTitle &&
-      sameTitle(cluster.title, subjectTitle),
+    subjectTitle &&
+    sameTitle(cluster.title, subjectTitle),
   );
   const conceptIndex = browseListVariant === "concept-index";
   const clusterTitle = cluster.title.trim();
-  const displayClusterTitle =
-    clusterTitle.length > 0 ? cluster.title : subjectTitle?.trim() ?? "";
+  const rawClusterTitle =
+    clusterTitle.length > 0 ? cluster.title : (subjectTitle?.trim() ?? "");
+  const displayClusterTitle = conceptGroupDisplayLabel(rawClusterTitle);
   const sourceHasGroupHeadings = items.some(
     (item) => item.indexRowKind === "group-heading",
   );
   const useSubjectTitleAsClusterH2 = Boolean(
     conceptIndex &&
-      items.length > 0 &&
-      clusterTitle.length === 0 &&
-      displayClusterTitle.length > 0 &&
-      !sourceHasGroupHeadings &&
-      !suppressClusterHeading &&
-      !repeatsSubjectTitle,
+    items.length > 0 &&
+    clusterTitle.length === 0 &&
+    displayClusterTitle.length > 0 &&
+    !sourceHasGroupHeadings &&
+    !suppressClusterHeading &&
+    !repeatsSubjectTitle,
   );
   let showHeading =
     useSubjectTitleAsClusterH2 ||

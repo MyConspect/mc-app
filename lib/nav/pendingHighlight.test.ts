@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  clearPendingDepartureTrack,
+  setPendingDepartureTrack,
+} from "./handbookPending";
+import {
   handbookNavHashForOpenState,
   pendingNavSharesTrack,
   shouldUsePendingNavPath,
@@ -46,6 +50,40 @@ test("handbookNavHashForOpenState drops committed hash on cross-track pending", 
       usePending,
     ),
     "",
+  );
+});
+
+test("shouldUsePendingNavPath drops stale cross-track pending after router commits", () => {
+  setPendingDepartureTrack("backend");
+  assert.equal(
+    shouldUsePendingNavPath(
+      "/en/conspect/computer-science/intro",
+      "/en/conspect/backend/nodejs/core",
+    ),
+    false,
+  );
+  clearPendingDepartureTrack();
+});
+
+test("shouldUsePendingNavPath keeps cross-track pending while still on departure track", () => {
+  setPendingDepartureTrack("computer-science");
+  assert.equal(
+    shouldUsePendingNavPath(
+      "/en/conspect/computer-science/intro",
+      "/en/conspect/backend",
+    ),
+    true,
+  );
+  clearPendingDepartureTrack();
+});
+
+test("shouldUsePendingNavPath keeps pending for same-topic concept path hops", () => {
+  assert.equal(
+    shouldUsePendingNavPath(
+      "/en/conspect/frontend/javascript/core/data-types/primitive-types",
+      "/en/conspect/frontend/javascript/core/data-types/value-types",
+    ),
+    true,
   );
 });
 

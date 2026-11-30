@@ -35,12 +35,17 @@ export function resolveTopicLeafLayout(
   const { locale, trackId, topic, parsedTitle, pageConcepts, pathConceptId } =
     input;
 
+  const isInterviewAccordion =
+    isInterviewTopic(topic) && !isInterviewTasksTopic(topic);
   const groupedTheoryLayout =
-    input.hasGroupedHubConcepts ||
-    pageConcepts.some((concept) => Boolean(concept.group));
+    !isInterviewAccordion &&
+    (input.hasGroupedHubConcepts ||
+      pageConcepts.some((concept) => Boolean(concept.group)));
   const groupConceptSections =
     groupedTheoryLayout ||
-    pageConcepts.some((concept) => Boolean(concept.interviewSection));
+    pageConcepts.some((concept) => Boolean(concept.interviewSection)) ||
+    (isInterviewAccordion &&
+      pageConcepts.some((concept) => Boolean(concept.group)));
 
   const topicIndexHeading = topicClusterIndexHeading(
     locale,

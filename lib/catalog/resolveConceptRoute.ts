@@ -1,5 +1,6 @@
 import { resolveConceptId } from "@/lib/nav/conceptHash";
 import { isConceptGroupSectionId } from "@/lib/nav/conceptGroupSection";
+import { pickCanonicalConceptOwnerTopicSlug } from "./conceptOwner";
 import { getSubject, topicsForCluster, type TrackId } from "./index";
 import { getGroupedTopic } from "./topicPath";
 import { topicFromConspectSegments } from "./topicPath";
@@ -77,7 +78,7 @@ export async function resolveConceptOnSubjectHubShorthand(
   if (getGroupedTopic(track, subjectSlug, conceptSegment)) {
     return null;
   }
-  let owner: { topicSlug: string; conceptId: string } | null = null;
+  const owners: { topicSlug: string; conceptId: string }[] = [];
   for (const cluster of subject.clusters) {
     for (const topic of topicsForCluster(subject, cluster.id)) {
       const loaded = await loadTopicPage(track, topic.slug, locale);
@@ -89,13 +90,18 @@ export async function resolveConceptOnSubjectHubShorthand(
       if (!conceptId) {
         continue;
       }
-      if (owner) {
-        return null;
-      }
-      owner = { topicSlug: topic.slug, conceptId };
+      owners.push({ topicSlug: topic.slug, conceptId });
     }
   }
-  return owner;
+  const topicSlug = pickCanonicalConceptOwnerTopicSlug(
+    conceptSegment,
+    owners.map((item) => item.topicSlug),
+  );
+  if (!topicSlug) {
+    return null;
+  }
+  const match = owners.find((item) => item.topicSlug === topicSlug);
+  return match ?? null;
 }
 
 export async function resolveConceptOnClusterSegment(
