@@ -1,27 +1,16 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { ResourcesAutoRefresh } from "@/components/dev/ResourcesAutoRefresh";
-import { ConceptHashBootScript } from "@/components/nav/ConceptHashBootScript";
-import { ThemeBootScript } from "@/components/nav/ThemeBootScript";
-import { buildRootMetadata } from "@/lib/siteMetadata";
 import "./globals.css";
 
-export const metadata: Metadata = buildRootMetadata();
+export const metadata: Metadata = {
+  title: "MyConspect",
+  description: "Study handbook",
+};
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      data-concept-depth="quick"
-      suppressHydrationWarning
-      className="h-full overflow-hidden antialiased"
-    >
-      <head>
-        <ThemeBootScript />
-        <ConceptHashBootScript />
-      </head>
-      <body className="h-full overflow-hidden bg-background font-sans text-foreground">
-        <ResourcesAutoRefresh />
+    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+      <body className="min-h-full bg-background font-sans text-foreground">
         {children}
         <Analytics />
       </body>
