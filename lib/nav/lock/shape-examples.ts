@@ -1,7 +1,7 @@
-import type { NavNode, SearchHit } from "../example-production-pipeline";
+import type { NavNode, SearchHit } from "./example-production-pipeline";
 
 /**
- * Shape sketches + production steps. Full builder: `../example-production-pipeline.ts`.
+ * Shape sketches + production steps. Full builder: `./example-production-pipeline.ts`.
  *
  * ## Production (3 steps)
  *
@@ -244,7 +244,7 @@ export function findTreeNodeByHref(
  *   EXAMPLE_NAV,
  *   EXAMPLE_SEARCH_INDEX,
  *   searchCorpus,
- * } from "../example-production-pipeline";
+ * } from "./example-production-pipeline";
  * import { demonstrateFourPlusFive } from "./shape-examples";
  *
  * demonstrateFourPlusFive(EXAMPLE_NAV, EXAMPLE_SEARCH_INDEX,

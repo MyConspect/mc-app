@@ -1,4 +1,4 @@
-import { SIDEBAR_TEST_NODES } from "@/lib/nav/__fixtures__/sidebar-test-data";
+import { SIDEBAR_TEST_NODES } from "@/lib/nav/lock";
 import { HandbookBreadcrumbs } from "@/components/handbook/breadcrumbs/handbook-breadcrumbs";
 import { HandbookHeader } from "@/components/handbook/shell/handbook-header";
 import { HandbookNavProvider } from "@/components/handbook/context/handbook-nav-context";
