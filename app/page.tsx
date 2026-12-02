@@ -1,9 +1,10 @@
 export default function HomePage() {
   return (
-    <main className="flex min-h-dvh items-center justify-center p-6">
-      <p className="text-lg text-muted-foreground">
-        MyConspect — rebuild in progress.
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">MyConspect</h1>
+      <p className="mt-2 max-w-prose text-muted-foreground">
+        Handbook rebuild in progress. Pick a topic in the sidebar.
       </p>
-    </main>
+    </>
   );
 }
