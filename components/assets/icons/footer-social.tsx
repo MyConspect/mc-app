@@ -1,10 +1,4 @@
-const GITHUB_URL = "https://github.com/MyConspect/mc-app";
-const LINKEDIN_URL = "https://www.linkedin.com/in/radomir-radionov/";
-
-const iconLinkClass =
-  "inline-flex rounded-md p-1 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900";
-
-function BookIcon() {
+export function BookIcon() {
   return (
     <svg
       width="18"
@@ -23,7 +17,7 @@ function BookIcon() {
   );
 }
 
-function GitHubIcon() {
+export function GitHubIcon() {
   return (
     <svg
       width="18"
@@ -37,7 +31,7 @@ function GitHubIcon() {
   );
 }
 
-function LinkedInIcon() {
+export function LinkedInIcon() {
   return (
     <svg
       width="18"
@@ -48,42 +42,5 @@ function LinkedInIcon() {
     >
       <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
     </svg>
-  );
-}
-
-export function SidebarFooter() {
-  return (
-    <footer className="relative z-10 shrink-0 border-t border-zinc-200 bg-white px-3 pb-2.5 pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <a href="/" className={iconLinkClass} aria-label="MyConspect home">
-            <BookIcon />
-          </a>
-          <span className="h-4 w-px bg-zinc-200" aria-hidden />
-          <a
-            href={GITHUB_URL}
-            className={iconLinkClass}
-            aria-label="mc-app on GitHub"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <GitHubIcon />
-          </a>
-          <a
-            href={LINKEDIN_URL}
-            className={iconLinkClass}
-            aria-label="Radomir on LinkedIn"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <LinkedInIcon />
-          </a>
-        </div>
-        <div className="text-right text-[11px] leading-snug text-zinc-500">
-          <div>Last updated</div>
-          <time dateTime="2026-11-27">27 November 2026</time>
-        </div>
-      </div>
-    </footer>
   );
 }

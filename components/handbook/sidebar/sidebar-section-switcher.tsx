@@ -2,17 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { sectionFromPathname, sectionHubHref } from "@/lib/nav/section";
 import type { HandbookSection } from "@/lib/nav/types";
 
-export function sectionFromPathname(pathname: string): HandbookSection {
-  return pathname === "/interviews" || pathname.startsWith("/interviews/")
-    ? "interviews"
-    : "conspect";
-}
-
 const TABS: { section: HandbookSection; label: string; href: string }[] = [
-  { section: "conspect", label: "Conspect", href: "/conspect" },
-  { section: "interviews", label: "Interviews", href: "/interviews" },
+  { section: "conspect", label: "Conspect", href: sectionHubHref("conspect") },
+  {
+    section: "interviews",
+    label: "Interviews",
+    href: sectionHubHref("interviews"),
+  },
 ];
 
 export function SidebarSectionSwitcher() {
@@ -21,7 +20,7 @@ export function SidebarSectionSwitcher() {
 
   return (
     <div
-      className="flex h-full w-full rounded-lg bg-zinc-100 p-0.5"
+      className="flex h-full w-full rounded-lg bg-surface-muted p-0.5"
       role="tablist"
       aria-label="Handbook section"
     >
@@ -36,8 +35,8 @@ export function SidebarSectionSwitcher() {
             className={[
               "flex flex-1 items-center justify-center rounded-md text-sm font-medium transition-colors",
               selected
-                ? "bg-white text-foreground shadow-sm"
-                : "text-zinc-500 hover:text-zinc-800",
+                ? "bg-segment-active text-foreground shadow-sm dark:shadow-none"
+                : "text-muted-foreground hover:text-foreground",
             ].join(" ")}
           >
             {tab.label}

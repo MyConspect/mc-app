@@ -212,7 +212,7 @@ export type HandbookChromeProps = {
   pathname: string;
 };
 
-export function describeChromeUsage(props: HandbookChromeProps): string {
+export function describeChromeUsage(): string {
   return [
     "Sidebar: render `props.nav` recursively; `href` rows are links.",
     `Active row: node.href === props.pathname (full trail, e.g. …/design-principles/dry).`,

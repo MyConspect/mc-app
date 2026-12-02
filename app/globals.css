@@ -1,7 +1,35 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-background: #fafafa;
   --color-foreground: #18181b;
   --color-muted-foreground: #71717a;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f4f5;
+  --color-segment-active: var(--color-surface);
+  --color-yellow-50: lab(98.6846% -1.79055 9.7766);
+  --color-yellow-200: lab(94.3433% -5.00429 52.9663);
+  --color-yellow-800: lab(38.7484% 23.5833 51.4916);
+  --color-yellow-950: lab(16.8146% 15.7422 23.1133);
+  --color-sidebar-path: var(--color-yellow-50);
+  --color-sidebar-path-foreground: #18181b;
+  --color-border: #e4e4e7;
+}
+
+.dark {
+  --color-background: #09090b;
+  --color-foreground: #fafafa;
+  --color-muted-foreground: #a1a1aa;
+  --color-surface: #18181b;
+  --color-surface-muted: #0f0f12;
+  --color-segment-active: #27272a;
+  --color-sidebar-path: color-mix(
+    in lab,
+    var(--color-yellow-950) 68%,
+    var(--color-yellow-800) 32%
+  );
+  --color-sidebar-path-foreground: #fafafa;
+  --color-border: #27272a;
 }

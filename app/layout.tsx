@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { HandbookShell } from "@/components/nav/handbook-shell";
+import { HandbookShell } from "@/components/handbook/shell/handbook-shell";
+import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +17,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className="h-full antialiased">
       <body className="h-full overflow-hidden bg-background font-sans text-foreground">
-        <HandbookShell>{children}</HandbookShell>
+        <ThemeProvider>
+          <HandbookShell>{children}</HandbookShell>
+        </ThemeProvider>
         <Analytics />
       </body>
     </html>

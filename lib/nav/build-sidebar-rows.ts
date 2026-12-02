@@ -33,8 +33,14 @@ export function materializeSidebarRows(
     const href = joinHref(parentHref, draft.segment);
 
     hrefById.set(draft.id, href);
-    const { segment: _segment, ...rest } = draft;
-    rows.push({ ...rest, href });
+    rows.push({
+      id: draft.id,
+      step: draft.step,
+      label: draft.label,
+      parentId: draft.parentId,
+      section: draft.section,
+      href,
+    });
   }
 
   return rows;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { useHandbookNav } from "@/components/nav/handbook-nav-context";
+import { useHandbookNav } from "@/components/handbook/context/handbook-nav-context";
 import { mainBreadcrumbChain } from "@/lib/nav/sidebar-index";
 
 export function HandbookBreadcrumbs() {
