@@ -10,6 +10,26 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/en",
+        destination: "/",
+        permanent: false,
+      },
+      {
+        source: "/en/:path*",
+        destination: "/:path*",
+        permanent: false,
+      },
+      {
+        source: "/ru",
+        destination: "/",
+        permanent: false,
+      },
+      {
+        source: "/ru/:path*",
+        destination: "/:path*",
+        permanent: false,
+      },
+      {
         source: "/conspect/computer-science/core/:path*",
         destination: "/conspect/computer-science/intro/:path*",
         permanent: true,

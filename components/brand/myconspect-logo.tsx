@@ -1,9 +1,7 @@
 function MyConspectMark({ className }: { className?: string }) {
   return (
     <svg
-      className={className}
-      width={20}
-      height={20}
+      className={["shrink-0", className ?? "size-5"].filter(Boolean).join(" ")}
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -40,14 +38,20 @@ function MyConspectMark({ className }: { className?: string }) {
   );
 }
 
-export function MyConspectLogo({ className }: { className?: string }) {
+export function MyConspectLogo({
+  className,
+  markClassName,
+}: {
+  className?: string;
+  markClassName?: string;
+}) {
   return (
     <span
       className={["inline-flex items-center gap-2 text-foreground", className]
         .filter(Boolean)
         .join(" ")}
     >
-      <MyConspectMark className="shrink-0" />
+      <MyConspectMark className={markClassName} />
       <span className="hidden text-[15px] font-semibold leading-none tracking-tight md:inline">
         MyConspect
       </span>

@@ -4,14 +4,10 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from "react";
-import {
-  readSidebarCollapsed,
-  writeSidebarCollapsed,
-} from "@/lib/ui/sidebar-collapsed";
+import { writeSidebarCollapsed } from "@/lib/ui/sidebar-collapsed";
 
 type HandbookSidebarCollapseContextValue = {
   pinnedCollapsed: boolean;
@@ -30,10 +26,6 @@ export function HandbookSidebarCollapseProvider({
 }) {
   const [pinnedCollapsed, setPinnedCollapsed] = useState(false);
   const [hoverOpen, setHoverOpenState] = useState(false);
-
-  useEffect(() => {
-    setPinnedCollapsed(readSidebarCollapsed());
-  }, []);
 
   const setHoverOpen = useCallback(
     (open: boolean) => {

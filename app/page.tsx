@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { renderHandbookPathname } from "@/lib/handbook/render-handbook-pathname";
 
-/** Home is not a handbook leaf — send readers into the Conspect tree. */
-export default function HomePage() {
-  redirect("/conspect");
+/** Conspect home at `/` — locale-less URLs, no `/en` prefix. */
+export default async function HomePage() {
+  return renderHandbookPathname("/conspect");
 }

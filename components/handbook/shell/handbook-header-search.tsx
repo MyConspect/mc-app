@@ -72,7 +72,7 @@ export function HandbookHeaderSearch() {
 
   return (
     <div
-      className="handbook-header-search relative min-w-0 w-full max-w-2xl"
+      className="handbook-header-search relative min-w-0 w-full max-w-none md:max-w-2xl lg:max-w-3xl"
       aria-label="Handbook search"
     >
       <label className="relative block min-w-0">

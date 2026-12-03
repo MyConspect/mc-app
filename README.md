@@ -8,12 +8,10 @@ Useful study links: [roadmap.sh](https://roadmap.sh/), [StackBlitz](https://stac
 
 ## Routes
 
-- `/` → redirects to `/en`
-- `/en`, `/ru` — tracks (Frontend, Backend, Other, System design, Algorithms, AI)
-- `/en/frontend` — topic cards
-- `/en/frontend/html` — HTML subject hub (Core / Browser / Additional cards)
-- `/en/frontend/html-structure` — one accordion page (`<details>` / `<summary>`)
-- Language switcher keeps the same path under the other locale
+- `/` — Conspect home (same content as `/conspect`)
+- `/conspect`, `/interviews` — section hubs
+- `/conspect/frontend`, … — track and topic trails (no `/en` URL prefix)
+- `/en/:path*` and `/ru/:path*` — temporary redirects to the locale-less path
 
 ## Run locally
 
@@ -60,19 +58,19 @@ Set `NEXT_PUBLIC_SITE_URL` (no trailing slash) for absolute sitemap and robots U
 
 Notes live in **mc-content** (`en/` + `ru/` at repo root, or the same under `resources/`). **GitHub Actions** uses the canonical URL `https://github.com/MyConspect/mc-content.git` (or SSH when a deploy key is configured). Set **one** auth method on **MyConspect/mc-app**:
 
-| Secret / variable     | Required | Purpose |
-| --------------------- | -------- | ------- |
+| Secret / variable       | Required | Purpose                                                                                                   |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | `MC_CONTENT_DEPLOY_KEY` | Optional | Read-only deploy key (SSH) if your org allows deploy keys on **mc-content**; otherwise use the PAT below. |
-| `RESOURCES_GIT_TOKEN` | Fallback | PAT with **Contents: read** on `mc-content` (HTTPS). |
-| `RESOURCES_GIT_REF`     | No       | Branch or tag (default `main`). Optional repo secret. |
+| `RESOURCES_GIT_TOKEN`   | Fallback | PAT with **Contents: read** on `mc-content` (HTTPS).                                                      |
+| `RESOURCES_GIT_REF`     | No       | Branch or tag (default `main`). Optional repo secret.                                                     |
 
 On [Vercel](https://vercel.com/docs/projects/environment-variables) (Production + Preview), set `RESOURCES_GIT_URL`, and `RESOURCES_GIT_TOKEN` if the notes repo is private:
 
-| Variable              | Required | Purpose |
-| --------------------- | -------- | ------- |
+| Variable              | Required | Purpose                                                              |
+| --------------------- | -------- | -------------------------------------------------------------------- |
 | `RESOURCES_GIT_URL`   | Yes      | HTTPS clone URL, e.g. `https://github.com/MyConspect/mc-content.git` |
-| `RESOURCES_GIT_TOKEN` | No       | PAT with repo read access |
-| `RESOURCES_GIT_REF`   | No       | Branch or tag (default `main`) |
+| `RESOURCES_GIT_TOKEN` | No       | PAT with repo read access                                            |
+| `RESOURCES_GIT_REF`   | No       | Branch or tag (default `main`)                                       |
 
 For **GitHub Actions production deploy** (`.github/workflows/ci.yml` `deploy` job on `main`), also add [repository secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions):
 
