@@ -1,22 +1,34 @@
-import { SIDEBAR_TEST_NODES } from "@/lib/nav/lock";
+import type { SidebarRow } from "@/lib/nav/types";
 import { HandbookBreadcrumbs } from "@/components/handbook/breadcrumbs/handbook-breadcrumbs";
 import { HandbookHeader } from "@/components/handbook/shell/handbook-header";
 import { HandbookNavProvider } from "@/components/handbook/context/handbook-nav-context";
 import { Sidebar } from "@/components/handbook/sidebar/sidebar";
 import { SidebarFooter } from "@/components/handbook/sidebar/sidebar-footer";
+import { BookmarksPanel } from "@/components/handbook/bookmarks/bookmarks-panel";
 import { SidebarSectionSwitcher } from "@/components/handbook/sidebar/sidebar-section-switcher";
 
-export function HandbookShell({ children }: { children: React.ReactNode }) {
+export function HandbookShell({
+  children,
+  nodes,
+}: {
+  children: React.ReactNode;
+  nodes: SidebarRow[];
+}) {
   return (
-    <HandbookNavProvider nodes={SIDEBAR_TEST_NODES}>
+    <HandbookNavProvider nodes={nodes}>
       <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
         <HandbookHeader />
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <aside className="flex h-full min-h-0 w-[280px] shrink-0 flex-col overflow-hidden border-r border-border bg-surface">
-            <div className="h-[44px] shrink-0 border-b border-border px-3 py-1.5">
-              <SidebarSectionSwitcher />
+          <aside className="flex h-full min-h-0 w-[var(--handbook-sidebar-width)] shrink-0 flex-col overflow-hidden border-r border-border bg-surface font-sans">
+            <div className="flex shrink-0 flex-col gap-2 border-b border-border px-3 py-1.5">
+              <div className="h-[36px]">
+                <SidebarSectionSwitcher />
+              </div>
+              <BookmarksPanel />
             </div>
-            <Sidebar />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <Sidebar />
+            </div>
             <SidebarFooter />
           </aside>
           <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
