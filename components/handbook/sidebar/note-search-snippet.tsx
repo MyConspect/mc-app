@@ -1,6 +1,6 @@
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+import { SearchQueryHighlighted } from "@/components/handbook/search/search-query-highlighted";
+
+export { SearchQueryHighlighted };
 
 export function NoteSearchSnippetHighlighted({
   text,
@@ -9,27 +9,5 @@ export function NoteSearchSnippetHighlighted({
   text: string;
   query: string;
 }) {
-  const needle = query.trim();
-  if (!needle) {
-    return <>{text}</>;
-  }
-
-  const parts = text.split(new RegExp(`(${escapeRegExp(needle)})`, "gi"));
-
-  return (
-    <>
-      {parts.map((part, index) =>
-        part.toLowerCase() === needle.toLowerCase() ? (
-          <mark
-            key={index}
-            className="rounded-sm bg-yellow-200 px-0.5 font-medium text-zinc-900 dark:bg-yellow-700/90 dark:text-zinc-50"
-          >
-            {part}
-          </mark>
-        ) : (
-          <span key={index}>{part}</span>
-        ),
-      )}
-    </>
-  );
+  return <SearchQueryHighlighted text={text} query={query} />;
 }

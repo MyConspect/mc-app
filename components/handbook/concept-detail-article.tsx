@@ -1,11 +1,19 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { ConceptDepthSwitch } from "@/components/handbook/concept-depth-switch";
+import { useHandbookSearch } from "@/components/handbook/context/handbook-search-context";
+import { useHandbookSearchBodyHighlight } from "@/components/handbook/search/use-handbook-search-body-highlight";
 import { ConceptTitleBar } from "@/components/handbook/concept-title-bar";
 import { conceptDepthSwitchLabels } from "@/lib/i18n/conceptDepth";
 import type { ContentLocale } from "@/lib/i18n/locales";
 import type { ConceptPagerNeighbor } from "@/lib/nav/concept-pager";
+import { normalizeSearchQuery } from "@/lib/nav/search-sidebar";
 import {
   readConceptDepth,
   subscribeConceptDepth,
@@ -36,10 +44,25 @@ export function ConceptDetailArticle({
     () => "quick",
   );
   const depth = showDepthSwitcher ? storedDepth : "quick";
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const { query, mode } = useHandbookSearch();
+  const deferredQuery = useDeferredValue(query);
+
+  useHandbookSearchBodyHighlight(bodyRef, {
+    deferredQuery,
+    mode,
+    depth,
+    bodyHtml,
+  });
 
   const onDepthChange = useCallback((nextDepth: ConceptDepth) => {
     writeConceptDepth(nextDepth);
   }, []);
+
+  const titleSearchHighlightQuery =
+    mode === "titles" && normalizeSearchQuery(deferredQuery).length > 0
+      ? deferredQuery
+      : "";
 
   const depthLabels = conceptDepthSwitchLabels(locale);
   const depthSwitch = showDepthSwitcher ? (
@@ -60,8 +83,13 @@ export function ConceptDetailArticle({
         prev={prev}
         next={next}
         leadingActions={depthSwitch}
+        searchHighlightQuery={titleSearchHighlightQuery}
       />
-      <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+      <div
+        ref={bodyRef}
+        className="concept-detail-body-scroll"
+        dangerouslySetInnerHTML={{ __html: bodyHtml }}
+      />
     </article>
   );
 }

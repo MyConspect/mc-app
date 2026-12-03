@@ -1055,3 +1055,21 @@ article.concept-detail-article[data-concept-depth="quick"]
     border-top: 0;
   }
 }
+
+/* Notes search — in-body match marks (client DOM; class mirrors sidebar snippet). */
+mark.handbook-search-hit {
+  border-radius: 0.125rem;
+  padding-inline: 0.125rem;
+  font-weight: 500;
+  color: var(--foreground);
+  background: rgb(254 240 138);
+}
+
+mark.handbook-search-hit--code {
+  font-weight: 600;
+}
+
+html.dark mark.handbook-search-hit {
+  color: rgb(250 250 250);
+  background: rgb(161 98 7 / 0.9);
+}

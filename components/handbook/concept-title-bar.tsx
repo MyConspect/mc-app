@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useIsBookmarked } from "@/components/handbook/bookmarks/use-is-bookmarked";
+import { SearchQueryHighlighted } from "@/components/handbook/search/search-query-highlighted";
 import type { ConceptPagerNeighbor } from "@/lib/nav/concept-pager";
 import { toggleBookmark } from "@/lib/nav/bookmarks";
 
@@ -139,6 +140,8 @@ type ConceptTitleBarProps = {
   next?: ConceptPagerNeighbor;
   /** Depth switch or other controls before pager (Quick / Detailed). */
   leadingActions?: ReactNode;
+  /** Topics search — highlight substring in heading (plain query string). */
+  searchHighlightQuery?: string;
 };
 
 function PagerControl({
@@ -231,6 +234,7 @@ export function ConceptTitleBar({
   prev,
   next,
   leadingActions,
+  searchHighlightQuery = "",
 }: ConceptTitleBarProps) {
   const pathname = usePathname();
   const bookmarked = useIsBookmarked(pathname);
@@ -272,7 +276,13 @@ export function ConceptTitleBar({
   return (
     <>
       <div className="concept-detail-title concept-detail-title--solo concept-detail-title--in-panel">
-        <h1 className="concept-detail-title__heading">{title}</h1>
+        <h1 className="concept-detail-title__heading">
+          {searchHighlightQuery ? (
+            <SearchQueryHighlighted text={title} query={searchHighlightQuery} />
+          ) : (
+            title
+          )}
+        </h1>
         {leadingActions ? (
           <div className="concept-detail-title__leading shrink-0 self-start md:hidden">
             {leadingActions}
