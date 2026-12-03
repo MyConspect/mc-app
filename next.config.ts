@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/*": ["./resources/**/*"],
+  },
   experimental: {
     staleTimes: {
       dynamic: 0,

@@ -46,7 +46,6 @@ jobs:
       group: vercel-production
       cancel-in-progress: false
     env:
-      MYCONSPECT_NOTES_ROOT: ${{ github.workspace }}/mc-content
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -91,8 +90,20 @@ jobs:
           rm -rf .vercel
           mkdir -p .vercel
           printf '%s\n' "{\"orgId\":\"${VERCEL_ORG_ID}\",\"projectId\":\"${VERCEL_PROJECT_ID}\"}" > .vercel/project.json
+      - name: Bundle study notes for serverless runtime
+        run: |
+          rm -rf resources
+          mkdir -p resources
+          cp -R mc-content/en mc-content/ru resources/
       - name: Pull Vercel environment
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Strip invalid notes root from Vercel env
+        run: |
+          if [ -f .vercel/.env.production.local ]; then
+            grep -v '^MYCONSPECT_NOTES_ROOT=' .vercel/.env.production.local \
+              > .vercel/.env.production.local.tmp
+            mv .vercel/.env.production.local.tmp .vercel/.env.production.local
+          fi
       - name: Build for production
         run: vercel build --prod --token="$VERCEL_TOKEN"
       - name: Deploy to production
