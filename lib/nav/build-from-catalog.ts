@@ -25,7 +25,7 @@ export type CatalogNavBuild = {
   rows: SidebarRow[];
   pages: HandbookPage[];
   pageByHref: Map<string, HandbookPage>;
-  noteSearch: NoteSearchEntry[];
+  getNoteSearch: () => readonly NoteSearchEntry[];
 };
 
 /** Study `##` titles like `1. Foundations` — drop ordinal prefix in nav labels only. */
@@ -110,6 +110,36 @@ export function conceptHtml(title: string, bodyHtml: string): string {
   return `<article class="concept-detail-article"><h1>${escapeHtml(title)}</h1>${conceptBodyShellHtml(bodyHtml)}</article>`;
 }
 
+/** Notes search corpus — outline `searchText` only (no full concept render). */
+export function buildNoteSearchEntries(
+  rows: readonly SidebarRow[],
+  parsedByBasename: Map<string, ParsedTopic>,
+): NoteSearchEntry[] {
+  const noteSearch: NoteSearchEntry[] = [];
+  for (const row of rows) {
+    const match = /^concept:([^:]+):(.+)$/.exec(row.id);
+    if (!match) {
+      continue;
+    }
+    const basename = match[1]!;
+    const conceptId = match[2]!;
+    const parsed = parsedByBasename.get(basename);
+    const concept = parsed?.concepts.find((c) => c.id === conceptId);
+    if (!concept) {
+      continue;
+    }
+    const title = concept.titleSearchText?.trim() || concept.title;
+    noteSearch.push({
+      rowId: row.id,
+      href: row.href,
+      section: row.section,
+      blob: noteSearchBlob(title, concept.searchText),
+      bodyBlob: noteBodyBlob(concept.searchText),
+    });
+  }
+  return noteSearch;
+}
+
 export function buildSidebarFromCatalog(
   catalog: CatalogNode[],
   parsedByBasename: Map<string, ParsedTopic>,
@@ -117,7 +147,6 @@ export function buildSidebarFromCatalog(
 ): CatalogNavBuild {
   const drafts: SidebarRowDraft[] = [];
   const pages: HandbookPage[] = [];
-  const noteSearch: NoteSearchEntry[] = [];
   const ordered = [...catalog].sort((a, b) => a.step - b.step);
 
   for (const node of ordered) {
@@ -271,16 +300,13 @@ export function buildSidebarFromCatalog(
       title: concept.title,
       html: conceptHtml(concept.title, concept.html),
     });
-    const title = concept.titleSearchText?.trim() || concept.title;
-    noteSearch.push({
-      rowId: draft.id,
-      href: row.href,
-      section: draft.section,
-      blob: noteSearchBlob(title, concept.searchText),
-      bodyBlob: noteBodyBlob(concept.searchText),
-    });
   }
 
   const pageByHref = new Map(pages.map((page) => [page.href, page]));
-  return { rows, pages, pageByHref, noteSearch };
+  let noteSearchMemo: NoteSearchEntry[] | undefined;
+  const getNoteSearch = (): readonly NoteSearchEntry[] => {
+    noteSearchMemo ??= buildNoteSearchEntries(rows, parsedByBasename);
+    return noteSearchMemo;
+  };
+  return { rows, pages, pageByHref, getNoteSearch };
 }

@@ -5,6 +5,7 @@ import {
   buildSidebarFromCatalog,
   type CatalogNavBuild,
 } from "@/lib/nav/build-from-catalog";
+import { registerNoteHrefIndex } from "@/lib/nav/note-hrefs";
 import { loadTopicNavSlice } from "@/lib/parse/load-nav-slice";
 import type { ParsedTopic } from "@/lib/parse/parse";
 
@@ -22,8 +23,20 @@ function buildNavForLocaleUncached(locale: ContentLocale): CatalogNavBuild {
     parsedByBasename.set(basename, loadTopicNavSlice(basename, locale));
   }
 
-  return buildSidebarFromCatalog(PHASE1_CATALOG, parsedByBasename, locale);
+  const build = buildSidebarFromCatalog(
+    PHASE1_CATALOG,
+    parsedByBasename,
+    locale,
+  );
+  registerNoteHrefIndex(locale, PHASE1_CATALOG, build);
+  return build;
 }
+
+/** Notes search corpus — lazy; same cost as before, deferred until first call. */
+export const getHandbookNoteSearch = cache(
+  (locale: ContentLocale = DEFAULT_CONTENT_LOCALE) =>
+    getHandbookNav(locale).getNoteSearch(),
+);
 
 export const getHandbookNav = cache(
   (locale: ContentLocale = DEFAULT_CONTENT_LOCALE): CatalogNavBuild =>

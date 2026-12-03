@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   bookmarksInSection,
   clearBookmarksInSection,
@@ -45,6 +45,7 @@ export function BookmarksPanel() {
   const pathname = usePathname();
   const section = sectionFromPathname(pathname);
   const [open, setOpen] = useState(false);
+  const [lastPathname, setLastPathname] = useState(pathname);
 
   const allBookmarks = useSyncExternalStore(
     subscribeBookmarks,
@@ -59,11 +60,12 @@ export function BookmarksPanel() {
 
   const hasActive = bookmarks.some((bookmark) => bookmark.href === pathname);
 
-  useEffect(() => {
-    if (!hasActive) {
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    if (!hasActive && open) {
       setOpen(false);
     }
-  }, [pathname, hasActive]);
+  }
 
   if (bookmarks.length === 0) {
     return null;

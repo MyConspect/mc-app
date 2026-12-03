@@ -1,7 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   breadcrumbChain,
   sidebarChildrenIndexed,
@@ -69,21 +75,12 @@ export function useSidebarTree(): SidebarTreeModel {
   const stickyStackSize = stickyPathIndex.size;
 
   const [expandedIds, setExpandedIds] = useState(() => pathExpandedIds);
-  const [expansionSnapshot, setExpansionSnapshot] = useState({
-    pathname,
-    pathExpandedIds,
-  });
 
-  const expansionStale =
-    expansionSnapshot.pathname !== pathname ||
-    expansionSnapshot.pathExpandedIds !== pathExpandedIds;
-
-  let expandedForTree = expandedIds;
-  if (expansionStale) {
-    setExpansionSnapshot({ pathname, pathExpandedIds });
+  useEffect(() => {
     setExpandedIds(pathExpandedIds);
-    expandedForTree = pathExpandedIds;
-  }
+  }, [pathname, pathExpandedIds]);
+
+  const expandedForTree = expandedIds;
 
   const searching = normalizeSearchQuery(deferredQuery).length > 0;
 

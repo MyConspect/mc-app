@@ -1,6 +1,7 @@
 import type { NoteSearchEntry } from "@/lib/nav/search-sidebar";
 import type { SidebarRow } from "@/lib/nav/types";
 import { HandbookHeader } from "@/components/handbook/shell/handbook-header";
+import { HandbookNoteSearchLoader } from "@/components/handbook/context/handbook-note-search-loader";
 import { HandbookNavProvider } from "@/components/handbook/context/handbook-nav-context";
 import { HandbookSearchProvider } from "@/components/handbook/context/handbook-search-context";
 import { HandbookMobileSidebarDrawer } from "@/components/handbook/shell/handbook-mobile-sidebar-drawer";
@@ -20,6 +21,7 @@ export function HandbookShell({
   return (
     <HandbookNavProvider nodes={nodes} noteSearch={noteSearch}>
       <HandbookSearchProvider>
+        <HandbookNoteSearchLoader />
         <HandbookMobileSidebarProvider>
           <HandbookSidebarCollapseProvider>
             <div className="flex h-dvh min-h-0 flex-col overflow-hidden">

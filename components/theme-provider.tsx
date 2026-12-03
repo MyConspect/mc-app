@@ -32,15 +32,23 @@ function applyTheme(theme: Theme): void {
   root.style.colorScheme = theme;
 }
 
+function readStoredTheme(): Theme {
+  if (typeof window === "undefined") {
+    return "light";
+  }
+  try {
+    return localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme | undefined>(undefined);
+  const [theme, setThemeState] = useState<Theme>(readStoredTheme);
 
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    const initial: Theme = stored === "dark" ? "dark" : "light";
-    setThemeState(initial);
-    applyTheme(initial);
-  }, []);
+    applyTheme(theme);
+  }, [theme]);
 
   const setTheme = useCallback<Dispatch<SetStateAction<string>>>((value) => {
     setThemeState((prev) => {

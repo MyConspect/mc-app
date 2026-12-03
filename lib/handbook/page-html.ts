@@ -14,7 +14,7 @@ import {
 import { parseConceptRowId } from "@/lib/nav/row-id";
 import type { SidebarRow } from "@/lib/nav/types";
 import { conceptShowsDepthSwitcher } from "@/lib/parse/concept-depth-visibility";
-import { loadParsedTopic } from "@/lib/parse";
+import { loadParsedConcept, loadParsedTopic } from "@/lib/parse";
 
 function basenameForRow(row: SidebarRow): string | undefined {
   const concept = parseConceptRowId(row.id);
@@ -53,8 +53,11 @@ export async function getHandbookConceptPage(
     return null;
   }
 
-  const parsed = await loadParsedTopic(conceptRef.basename, locale);
-  const concept = parsed.concepts.find((c) => c.id === conceptRef.conceptId);
+  const concept = await loadParsedConcept(
+    conceptRef.basename,
+    conceptRef.conceptId,
+    locale,
+  );
   if (!concept) {
     return null;
   }
@@ -88,13 +91,19 @@ export async function getHandbookPageHtml(
 
   const conceptRef = parseConceptRowId(row.id);
   if (conceptRef) {
-    const concept = (await loadParsedTopic(basename, locale)).concepts.find(
-      (c) => c.id === conceptRef.conceptId,
+    const concept = await loadParsedConcept(
+      conceptRef.basename,
+      conceptRef.conceptId,
+      locale,
     );
     if (!concept) {
       return fallback;
     }
     return conceptHtml(concept.title, concept.html);
+  }
+
+  if (fallback) {
+    return fallback;
   }
 
   const parsed = await loadParsedTopic(basename, locale);

@@ -17,7 +17,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { rows, noteSearch } = getHandbookNav(DEFAULT_CONTENT_LOCALE);
+  const { rows } = getHandbookNav(DEFAULT_CONTENT_LOCALE);
 
   const themeInitScript = `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"?"dark":"light";var r=document.documentElement;r.classList.add(d);r.style.colorScheme=d;}catch(e){document.documentElement.classList.add("light");}})();`;
 
@@ -28,9 +28,7 @@ export default async function RootLayout({
       </head>
       <body className="h-full overflow-hidden bg-background font-sans text-foreground">
         <ThemeProvider>
-          <HandbookShell nodes={rows} noteSearch={noteSearch}>
-            {children}
-          </HandbookShell>
+          <HandbookShell nodes={rows}>{children}</HandbookShell>
         </ThemeProvider>
         <Analytics />
       </body>

@@ -24,13 +24,7 @@ export {
   type TopicBindingsFile,
 } from "@/lib/catalog/topic-bindings";
 
-/**
- * Legacy parse link helper — returns undefined so note links stay as written until
- * full catalog maps files to hrefs.
- */
-export function hrefForFile(_basename: string): string | undefined {
-  return undefined;
-}
+export { hrefForFile, type HrefForFileOptions } from "@/lib/nav/note-hrefs";
 
 export function catalogLabel(
   label: { en: string } & Partial<Record<"ru", string>>,

@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { getNavIndexes } from "@/lib/nav/sidebar-index";
 import type { NoteSearchEntry } from "@/lib/nav/search-sidebar";
 import type { SidebarRow } from "@/lib/nav/types";
@@ -10,19 +17,27 @@ type HandbookNavContextValue = {
   childIndex: Map<string | null, SidebarRow[]>;
   searchBlobById: Map<string, string>;
   noteSearch: readonly NoteSearchEntry[];
+  setNoteSearch: (entries: readonly NoteSearchEntry[]) => void;
 };
 
 const HandbookNavContext = createContext<HandbookNavContextValue | null>(null);
 
 export function HandbookNavProvider({
   nodes,
-  noteSearch = [],
+  noteSearch: initialNoteSearch = [],
   children,
 }: {
   nodes: SidebarRow[];
   noteSearch?: readonly NoteSearchEntry[];
   children: ReactNode;
 }) {
+  const [noteSearch, setNoteSearchState] =
+    useState<readonly NoteSearchEntry[]>(initialNoteSearch);
+
+  const setNoteSearch = useCallback((entries: readonly NoteSearchEntry[]) => {
+    setNoteSearchState(entries);
+  }, []);
+
   const value = useMemo(() => {
     const indexes = getNavIndexes(nodes);
     return {
@@ -30,8 +45,9 @@ export function HandbookNavProvider({
       childIndex: indexes.childIndex,
       searchBlobById: indexes.searchBlobById,
       noteSearch,
+      setNoteSearch,
     };
-  }, [nodes, noteSearch]);
+  }, [nodes, noteSearch, setNoteSearch]);
 
   return (
     <HandbookNavContext.Provider value={value}>

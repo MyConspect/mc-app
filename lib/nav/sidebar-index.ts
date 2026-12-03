@@ -28,10 +28,12 @@ function buildChildIndexUncached(
 export function getNavIndexes(nodes: SidebarRow[]): NavIndexes {
   let indexes = navIndexesCache.get(nodes);
   if (!indexes) {
+    const idById = new Map(nodes.map((n) => [n.id, n]));
     indexes = {
       childIndex: buildChildIndexUncached(nodes),
-      idById: new Map(nodes.map((n) => [n.id, n])),
+      idById,
       hrefByHref: new Map(nodes.map((n) => [n.href, n])),
+      searchBlobById: buildSearchBlobById(nodes, idById),
     };
     navIndexesCache.set(nodes, indexes);
   }

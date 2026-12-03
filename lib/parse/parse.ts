@@ -15,6 +15,8 @@ export type InterviewSection = "questions" | "tasks";
 export type ParseOptions = {
   readonly hideAnswers?: boolean;
   readonly locale?: Locale;
+  /** Topic file basename (no `.md`) — resolves same-page `#fragment` links. */
+  readonly sourceBasename?: string;
   /** English twin markdown — stable interview question anchors for non-default locales. */
   readonly anchorMarkdown?: string;
 };
@@ -141,7 +143,7 @@ export function parseTopicOutline(
   locale: Locale = DEFAULT_LOCALE,
   options: ParseOptions = {},
 ): readonly ConceptOutline[] {
-  const rewritten = rewriteNoteLinks(markdown, locale);
+  const rewritten = rewriteNoteLinks(markdown, locale, options.sourceBasename);
   const { regular, interview } = partitionInterviewBlocks(rewritten);
   const anchorTitles = options.anchorMarkdown
     ? extractInterviewAnchorTitles(options.anchorMarkdown)
@@ -172,11 +174,89 @@ export async function parseTopicMarkdown(
   locale: Locale = DEFAULT_LOCALE,
   options: ParseOptions = {},
 ): Promise<ParsedTopic> {
-  const rewritten = rewriteNoteLinks(markdown, locale);
+  const rewritten = rewriteNoteLinks(markdown, locale, options.sourceBasename);
   const title = extractH1(rewritten) ?? "Topic";
   const description = extractDescription(rewritten);
   const concepts = await collectConcepts(rewritten, options);
   return { title, description, concepts };
+}
+
+/** Render a single concept by stable nav id (same ids as `parseTopicOutline`). */
+export async function parseTopicConcept(
+  markdown: string,
+  conceptId: string,
+  locale: Locale = DEFAULT_LOCALE,
+  options: ParseOptions = {},
+): Promise<Concept | null> {
+  const rewritten = rewriteNoteLinks(markdown, locale, options.sourceBasename);
+  const { regular, interview } = partitionInterviewBlocks(rewritten);
+  const anchorTitles = options.anchorMarkdown
+    ? extractInterviewAnchorTitles(options.anchorMarkdown)
+    : undefined;
+  const usedIds = new Set<string>();
+  const hideAnswers = options.hideAnswers ?? false;
+
+  for (const block of flattenRegularConceptBlocks(regular)) {
+    const id = uniqueId(slugify(block.title), usedIds);
+    if (id !== conceptId) {
+      continue;
+    }
+    const bodyForDepth = hideAnswers
+      ? stripAnswerSections(block.body)
+      : block.body;
+    const searchText = conceptSearchText(bodyForDepth);
+    const html = await renderHtml(block.body, options);
+    return {
+      id,
+      title: block.title,
+      html,
+      searchText,
+      ...(block.group ? { group: block.group } : {}),
+      ...(hasConceptOptionalDepth(bodyForDepth)
+        ? { hasOptionalDepth: true }
+        : {}),
+    };
+  }
+
+  const ordered = orderedInterviewBlocks(interview);
+  if (anchorTitles) {
+    warnInterviewAnchorMismatch(anchorTitles.length, ordered.length);
+  }
+  for (let index = 0; index < ordered.length; index++) {
+    const block = ordered[index]!;
+    const interviewSection = interviewSectionForTitle(block.title);
+    const anchorTitle = anchorTitles?.[index];
+    const idSource = anchorTitle ?? block.title;
+    const id = uniqueId(slugify(idSource), usedIds);
+    if (id !== conceptId) {
+      continue;
+    }
+    const title = cleanInterviewTitle(block.title, interviewSection);
+    const bodyForDepth = hideAnswers
+      ? stripAnswerSections(block.body)
+      : block.body;
+    const searchText = outlineSearchText(block.body, hideAnswers);
+    const body = stripDuplicateHeadingsInDetails(block.body);
+    const html = await renderHtml(body, options);
+    return {
+      id,
+      title,
+      titleSearchText: interviewTitleSearchText(
+        title,
+        anchorTitle,
+        block.title,
+      ),
+      html,
+      searchText,
+      interviewSection,
+      ...(block.group ? { group: block.group } : {}),
+      ...(hasConceptOptionalDepth(bodyForDepth)
+        ? { hasOptionalDepth: true }
+        : {}),
+    };
+  }
+
+  return null;
 }
 
 export function slugify(value: string): string {
@@ -224,34 +304,62 @@ export function canonicalLinkHash(
   return `#${raw}`;
 }
 
-function rewriteNoteLinks(markdown: string, locale: Locale): string {
+function rewriteNoteLinks(
+  markdown: string,
+  locale: Locale,
+  sourceBasename?: string,
+): string {
   const mdLinks =
     /\[([^\]]+)\]\((?:\.\.\/)?(?:\.\/)?(\d+_[a-z0-9_]+\.md)(#[^)\s]*)?\)/gi;
+  const fragmentLinks = /\[([^\]]+)\]\(#([^)\s]+)\)/gi;
   const hrefs = /href="(?:\.\.\/)?(?:\.\/)?(\d+_[a-z0-9_]+\.md)(#[^"]*)?"/gi;
 
-  const replaceFile = (
+  const replaceTarget = (
     file: string,
     hash: string | undefined,
+    linkText?: string,
   ): string | undefined => {
-    const href = hrefForFile(file);
+    const href = hrefForFile(file, {
+      locale,
+      hash,
+      linkText,
+    });
     if (!href) {
       return undefined;
     }
-    return withLocale(locale, `${href}${hash ?? ""}`);
+    return withLocale(locale, href);
   };
 
-  return markdown
-    .replace(
-      mdLinks,
-      (full, text: string, file: string, hash?: string) => {
-        const next = replaceFile(file, canonicalLinkHash(text, hash));
-        return next ? `[${text}](${next})` : full;
-      },
-    )
+  let text = markdown
+    .replace(mdLinks, (full, linkText: string, file: string, hash?: string) => {
+      const next = replaceTarget(
+        file,
+        canonicalLinkHash(linkText, hash),
+        linkText,
+      );
+      return next ? `[${linkText}](${next})` : full;
+    })
     .replace(hrefs, (full, file: string, hash?: string) => {
-      const next = replaceFile(file, hash);
+      const next = replaceTarget(file, hash);
       return next ? `href="${next}"` : full;
     });
+
+  if (sourceBasename) {
+    const file = `${sourceBasename}.md`;
+    text = text.replace(
+      fragmentLinks,
+      (full, linkText: string, fragment: string) => {
+        const next = replaceTarget(
+          file,
+          canonicalLinkHash(linkText, `#${fragment}`),
+          linkText,
+        );
+        return next ? `[${linkText}](${next})` : full;
+      },
+    );
+  }
+
+  return text;
 }
 
 function extractH1(markdown: string): string | undefined {
@@ -336,8 +444,7 @@ async function collectConcepts(
   const interviewConcepts = interviewConceptItems(
     interview,
     usedIds,
-    (block) =>
-      renderHtml(stripDuplicateHeadingsInDetails(block.body), options),
+    (block) => renderHtml(stripDuplicateHeadingsInDetails(block.body), options),
     anchorTitles,
     options.hideAnswers ?? false,
   );
