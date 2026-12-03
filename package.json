@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "predev": "node scripts/write-site-updated.mjs",
-    "prebuild": "node scripts/write-site-updated.mjs",
+    "predev": "node scripts/ensure-resources.mjs && node scripts/write-site-updated.mjs",
+    "prebuild": "node scripts/ensure-resources.mjs && node scripts/write-site-updated.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

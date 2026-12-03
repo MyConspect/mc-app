@@ -7,12 +7,13 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "lib", "generated");
 const outFile = path.join(outDir, "site-updated.ts");
 
-const MAIN_REFS = ["main", "origin/main", "origin/HEAD"];
+const MAIN_REFS = ["HEAD", "origin/dev", "origin/main", "main", "origin/HEAD"];
 
 function gitIso(ref) {
   return execSync(`git log -1 --format=%cI ${ref}`, {
     encoding: "utf8",
     cwd: root,
+    stdio: ["ignore", "pipe", "ignore"],
   }).trim();
 }
 
