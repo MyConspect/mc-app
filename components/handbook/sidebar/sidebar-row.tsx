@@ -69,10 +69,12 @@ export function SidebarNavRow({
         className={[shellClass, "pr-2"].join(" ")}
         style={style}
       >
-        <span className="flex shrink-0 cursor-default items-center pl-0.5">
-          <SidebarChevron open={open} />
+        <span className="mt-0.5 inline-flex w-4 shrink-0 justify-center pl-0.5">
+          <SidebarChevron className="-translate-y-px" open={open} />
         </span>
-        <span className={rowLabelClass(row.step)}>{row.label}</span>
+        <span className={[rowLabelClass(row.step), "break-words"].join(" ")}>
+          {row.label}
+        </span>
       </Link>
     );
   }
@@ -81,7 +83,9 @@ export function SidebarNavRow({
     <Link
       ref={active ? activeRowRef : undefined}
       href={row.href}
-      className={[shellClass, rowLabelClass(row.step), "pr-2"].join(" ")}
+      className={[shellClass, rowLabelClass(row.step), "break-words pr-2"].join(
+        " ",
+      )}
       style={style}
     >
       {row.label}

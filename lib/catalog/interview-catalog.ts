@@ -76,9 +76,7 @@ export function catalogInterviewNodesFromSubjects(
         continue;
       }
 
-      const label = isGenericInterviewClusterId(cluster.id)
-        ? { en: subject.title, ru: subject.title }
-        : { en: cluster.title, ru: cluster.title };
+      const label = { en: cluster.title, ru: cluster.title };
 
       nodes.push({
         id: clusterId,

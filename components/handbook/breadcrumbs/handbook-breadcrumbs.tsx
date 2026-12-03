@@ -17,12 +17,18 @@ export function HandbookBreadcrumbs() {
   if (pathname === "/" || chain.length === 0) return null;
 
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0 w-full">
-      <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-medium leading-none">
+    <nav
+      aria-label="Breadcrumb"
+      className="handbook-breadcrumbs min-w-0 w-full overflow-x-auto overscroll-x-contain"
+    >
+      <ol className="flex w-max max-w-none flex-nowrap items-center gap-x-1.5 whitespace-nowrap text-sm font-medium leading-none">
         {chain.map((row, index) => {
           const isLast = index === chain.length - 1;
           return (
-            <li key={row.id} className="inline-flex items-center gap-x-1.5">
+            <li
+              key={row.id}
+              className="inline-flex shrink-0 items-center gap-x-1.5 whitespace-nowrap"
+            >
               {index > 0 ? (
                 <span aria-hidden className="text-muted-foreground">
                   /

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useIsBookmarked } from "@/components/handbook/bookmarks/use-is-bookmarked";
 import type { ConceptPagerNeighbor } from "@/lib/nav/concept-pager";
@@ -136,6 +137,8 @@ type ConceptTitleBarProps = {
   title: string;
   prev?: ConceptPagerNeighbor;
   next?: ConceptPagerNeighbor;
+  /** Depth switch or other controls before pager (Quick / Detailed). */
+  leadingActions?: ReactNode;
 };
 
 function PagerControl({
@@ -174,7 +177,61 @@ function PagerControl({
   );
 }
 
-export function ConceptTitleBar({ title, prev, next }: ConceptTitleBarProps) {
+type ConceptTitleToolbarProps = {
+  prev?: ConceptPagerNeighbor;
+  next?: ConceptPagerNeighbor;
+  leadingActions?: ReactNode;
+  linkCopied: boolean;
+  bookmarked: boolean;
+  onCopyLink: () => void;
+  onToggleBookmark: () => void;
+  showLeading?: boolean;
+};
+
+function ConceptTitleToolbar({
+  prev,
+  next,
+  leadingActions,
+  linkCopied,
+  bookmarked,
+  onCopyLink,
+  onToggleBookmark,
+  showLeading = true,
+}: ConceptTitleToolbarProps) {
+  return (
+    <>
+      {showLeading ? leadingActions : null}
+      <PagerControl neighbor={prev} direction="prev" />
+      <PagerControl neighbor={next} direction="next" />
+      <button
+        type="button"
+        className={`${TOOLBAR_BTN}${linkCopied ? " text-emerald-600 dark:text-emerald-400" : ""}`}
+        aria-label={linkCopied ? "Link copied" : "Copy link"}
+        title={linkCopied ? "Copied!" : "Copy page link"}
+        onClick={onCopyLink}
+      >
+        {linkCopied ? <IconCheck /> : <IconLink />}
+      </button>
+      <button
+        type="button"
+        className={TOOLBAR_BTN}
+        aria-label={bookmarked ? "Remove bookmark" : "Add bookmark"}
+        title={bookmarked ? "Remove bookmark" : "Add bookmark"}
+        aria-pressed={bookmarked}
+        onClick={onToggleBookmark}
+      >
+        <IconStar filled={bookmarked} />
+      </button>
+    </>
+  );
+}
+
+export function ConceptTitleBar({
+  title,
+  prev,
+  next,
+  leadingActions,
+}: ConceptTitleBarProps) {
   const pathname = usePathname();
   const bookmarked = useIsBookmarked(pathname);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -202,35 +259,42 @@ export function ConceptTitleBar({ title, prev, next }: ConceptTitleBarProps) {
     toggleBookmark({ href: pathname, title });
   }, [pathname, title]);
 
+  const toolbarProps: ConceptTitleToolbarProps = {
+    prev,
+    next,
+    leadingActions,
+    linkCopied,
+    bookmarked,
+    onCopyLink,
+    onToggleBookmark,
+  };
+
   return (
-    <div className="concept-detail-title concept-detail-title--solo concept-detail-title--in-panel">
-      <h1 className="concept-detail-title__heading">{title}</h1>
-      <div className="concept-detail-title__actions" aria-label="Topic actions">
-        <PagerControl neighbor={prev} direction="prev" />
-        <PagerControl neighbor={next} direction="next" />
-        <button
-          type="button"
-          className={`${TOOLBAR_BTN}${linkCopied ? " text-emerald-600 dark:text-emerald-400" : ""}`}
-          aria-label={linkCopied ? "Link copied" : "Copy link"}
-          title={linkCopied ? "Copied!" : "Copy page link"}
-          onClick={onCopyLink}
+    <>
+      <div className="concept-detail-title concept-detail-title--solo concept-detail-title--in-panel">
+        <h1 className="concept-detail-title__heading">{title}</h1>
+        {leadingActions ? (
+          <div className="concept-detail-title__leading shrink-0 self-start md:hidden">
+            {leadingActions}
+          </div>
+        ) : null}
+        <div
+          className="concept-detail-title__actions hidden md:flex"
+          aria-label="Topic actions"
         >
-          {linkCopied ? <IconCheck /> : <IconLink />}
-        </button>
-        <span className="sr-only" aria-live="polite">
-          {linkCopied ? "Link copied to clipboard" : ""}
-        </span>
-        <button
-          type="button"
-          className={TOOLBAR_BTN}
-          aria-label={bookmarked ? "Remove bookmark" : "Add bookmark"}
-          title={bookmarked ? "Remove bookmark" : "Add bookmark"}
-          aria-pressed={bookmarked}
-          onClick={onToggleBookmark}
-        >
-          <IconStar filled={bookmarked} />
-        </button>
+          <ConceptTitleToolbar {...toolbarProps} />
+        </div>
       </div>
-    </div>
+      <div
+        className="concept-detail-mobile-toolbar hidden max-md:flex"
+        role="toolbar"
+        aria-label="Topic actions"
+      >
+        <ConceptTitleToolbar {...toolbarProps} showLeading={false} />
+      </div>
+      <span className="sr-only" aria-live="polite">
+        {linkCopied ? "Link copied to clipboard" : ""}
+      </span>
+    </>
   );
 }

@@ -8,7 +8,7 @@ const SIDEBAR_ROW_IDLE =
   "bg-surface hover:bg-zinc-100 dark:hover:bg-zinc-800/90";
 const SIDEBAR_ROW_PATH = "bg-sidebar-path";
 const SIDEBAR_ROW_SHELL =
-  "flex min-h-[40px] min-w-0 items-center gap-0.5 py-2 transition-colors";
+  "flex min-h-[40px] min-w-0 items-start gap-0.5 py-2 transition-colors";
 
 function stickyRowRadiusClass(stickyIndex: number, stackSize: number): string {
   if (stackSize <= 1) return "rounded-md";
@@ -47,12 +47,16 @@ export function sidebarRowStyle(
   visualStep: number,
   sticky: boolean,
   stickyIndex: number | undefined,
-): { paddingLeft: number; top?: number; zIndex?: number } {
+): {
+  paddingLeft: string;
+  top?: string;
+  zIndex?: number;
+} {
   return {
-    paddingLeft: 8 + visualStep * 12,
+    paddingLeft: `calc(var(--handbook-sidebar-indent-base, 8px) + var(--handbook-sidebar-indent-step, 12px) * ${visualStep})`,
     ...(sticky && stickyIndex !== undefined
       ? {
-          top: stickyIndex * SIDEBAR_STICKY_ROW_PX,
+          top: `calc(${stickyIndex} * var(--handbook-sidebar-sticky-row-px, ${SIDEBAR_STICKY_ROW_PX}px))`,
           zIndex: 30 - stickyIndex,
         }
       : {}),

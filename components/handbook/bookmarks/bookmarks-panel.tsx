@@ -16,8 +16,8 @@ function headerShellClass(highlighted: boolean): string {
   const base =
     "group flex min-h-[32px] w-full items-center justify-between gap-1.5 rounded-md px-2 py-1 text-left text-sm font-medium transition-colors";
   return highlighted
-    ? `${base} bg-sidebar-path text-foreground ring-1 ring-yellow-200 dark:ring-yellow-800`
-    : `${base} text-muted-foreground ring-1 ring-transparent hover:bg-sidebar-path/80`;
+    ? `${base} bg-sidebar-path text-foreground`
+    : `${base} text-muted-foreground hover:bg-sidebar-path/80`;
 }
 
 function IconTrash() {
@@ -82,7 +82,7 @@ export function BookmarksPanel() {
 
   return (
     <section className="pb-1" aria-label="Bookmarks">
-      <div className={headerShellClass(hasActive)}>
+      <div className={headerShellClass(hasActive || open)}>
         <button
           type="button"
           aria-expanded={open}
@@ -109,8 +109,8 @@ export function BookmarksPanel() {
         </div>
       </div>
       {open ? (
-        <div className="mt-1">
-          <ul className="flex flex-col gap-0.5">
+        <div className="mt-1.5 ml-1.5">
+          <ul className="flex flex-col gap-0.5 border-l-2 border-yellow-200 pl-2 dark:border-yellow-800">
             {bookmarks.map((bookmark) => {
               const active = bookmark.href === pathname;
               return (
@@ -121,7 +121,7 @@ export function BookmarksPanel() {
                     className={[
                       "block min-w-0 rounded-md py-1.5 pl-1 text-sm leading-snug transition-colors",
                       active
-                        ? "bg-sidebar-path font-medium text-foreground ring-1 ring-yellow-200 dark:ring-yellow-800"
+                        ? "bg-sidebar-path font-medium text-foreground"
                         : "font-normal text-foreground/90 hover:bg-sidebar-path/80",
                     ].join(" ")}
                   >

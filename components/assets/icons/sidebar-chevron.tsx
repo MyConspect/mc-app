@@ -1,4 +1,10 @@
-export function SidebarChevron({ open }: { open: boolean }) {
+export function SidebarChevron({
+  open,
+  className,
+}: {
+  open: boolean;
+  className?: string;
+}) {
   return (
     <svg
       width="16"
@@ -6,8 +12,9 @@ export function SidebarChevron({ open }: { open: boolean }) {
       viewBox="0 0 16 16"
       aria-hidden
       className={[
-        "shrink-0 text-muted-foreground transition-transform",
+        "block shrink-0 text-muted-foreground transition-transform",
         open ? "rotate-90" : "",
+        className ?? "",
       ].join(" ")}
     >
       <path

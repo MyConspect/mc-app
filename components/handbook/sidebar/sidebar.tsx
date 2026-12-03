@@ -28,7 +28,9 @@ export function Sidebar() {
     visibleRows,
   );
 
-  if (sectionRootId === null) return null;
+  if (sectionRootId === null) {
+    return <div className="min-h-0 flex-1" aria-hidden />;
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

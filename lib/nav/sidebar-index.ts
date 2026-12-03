@@ -1,3 +1,4 @@
+import { isConceptRowId } from "@/lib/nav/row-id";
 import type { HandbookSection, SidebarRow } from "@/lib/nav/types";
 
 export type NavIndexes = {
@@ -54,6 +55,24 @@ export function sidebarChildrenIndexed(
   parentId: string | null,
 ): SidebarRow[] {
   return index.get(parentId) ?? [];
+}
+
+/** Leaf concept rows under a nav branch (for hub list counts). */
+export function countDescendantConcepts(
+  childIndex: Map<string | null, SidebarRow[]>,
+  rowId: string,
+): number {
+  let count = 0;
+  const stack = [...sidebarChildrenIndexed(childIndex, rowId)];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (isConceptRowId(node.id)) {
+      count += 1;
+    } else {
+      stack.push(...sidebarChildrenIndexed(childIndex, node.id));
+    }
+  }
+  return count;
 }
 
 export function resolveHandbookSection(

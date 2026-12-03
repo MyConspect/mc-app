@@ -1,8 +1,9 @@
 "use client";
 
 import { MoonIcon, SunIcon } from "@/components/assets/icons/theme";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/theme-provider";
 import { useSyncExternalStore } from "react";
+import { handbookIconButtonClass } from "@/components/ui/handbook-icon-button";
 
 function subscribeNoop() {
   return () => {};
@@ -16,15 +17,17 @@ function useIsClient() {
   );
 }
 
-const toggleClass =
-  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-zinc-100 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-400 dark:hover:bg-zinc-800";
-
-export function ThemeToggle() {
+export function ThemeToggle({ className = "" }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const isClient = useIsClient();
 
   if (!isClient) {
-    return <div className={`${toggleClass} opacity-0`} aria-hidden />;
+    return (
+      <div
+        className={`${handbookIconButtonClass} opacity-0 ${className}`.trim()}
+        aria-hidden
+      />
+    );
   }
 
   const isDark = resolvedTheme === "dark";
@@ -32,7 +35,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className={toggleClass}
+      className={`${handbookIconButtonClass} ${className}`.trim()}
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
     >

@@ -1,0 +1,1057 @@
+/* Ported from main — handbook note body (slots, code, tables, pros/cons). */
+
+.handbook-page article > h1 {
+  font-size: 1.375rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
+  color: var(--foreground);
+}
+
+/* Concept detail — single white panel (title + body) on gray main canvas. */
+article.concept-detail-article {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  background-clip: padding-box;
+}
+
+article.concept-detail-article .concept-detail-title--in-panel {
+  margin-bottom: 0.75rem;
+}
+
+/* Concept detail chrome (title + toolbar) — matches production detail pane. */
+.concept-detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 0.5rem;
+  width: 100%;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.concept-detail-title--solo {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.concept-detail-title__heading {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 12rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+  text-wrap: pretty;
+}
+
+@media (min-width: 640px) {
+  .concept-detail-title__heading {
+    font-size: 1.375rem;
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (min-width: 768px) {
+  .concept-detail-title__heading {
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+}
+
+@media (min-width: 768px) {
+  .concept-detail-title__actions {
+    margin-left: auto;
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.125rem;
+  }
+
+  .concept-detail-title__actions .concept-depth-switch {
+    margin-right: 0.35rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .concept-detail-mobile-toolbar {
+    position: fixed;
+    z-index: 30;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    border-top: 1px solid var(--border);
+    background: color-mix(in lab, var(--surface) 94%, transparent);
+    padding: 0.5rem 1.25rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    backdrop-filter: blur(8px);
+  }
+
+  .concept-detail-mobile-toolbar a,
+  .concept-detail-mobile-toolbar button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .concept-detail-mobile-toolbar svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .concept-detail-article {
+    padding-bottom: 4.25rem;
+  }
+
+  .concept-detail-title__leading {
+    margin-left: 0.35rem;
+  }
+
+  .concept-detail-title--solo {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0.35rem 0.5rem;
+  }
+
+  .concept-detail-title__heading {
+    flex: 1 1 auto;
+    font-size: 1.3rem;
+    font-weight: 650;
+    line-height: 1.32;
+  }
+
+  article.concept-detail-article .concept-detail-title--in-panel {
+    margin-bottom: 1rem;
+  }
+
+  article.concept-detail-article {
+    box-sizing: border-box;
+    width: auto;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface);
+    background-clip: padding-box;
+    margin-right: -18px;
+    margin-left: -18px;
+    padding: 0.35rem 18px 4.25rem;
+  }
+}
+
+.concept-detail-toolbar-icon {
+  color: var(--muted);
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.concept-detail-toolbar-icon:hover {
+  color: var(--foreground);
+}
+
+.concept-detail-toolbar-icon--disabled,
+.concept-detail-toolbar-icon--disabled:hover {
+  color: var(--muted);
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.concept-detail-toolbar-icon--disabled:disabled {
+  background-color: transparent;
+}
+
+.handbook-page .concept-body a,
+.concept-body a {
+  color: var(--link-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.handbook-page .concept-body a:hover,
+.concept-body a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.concept-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--body-text);
+}
+
+.concept-body > *:first-child {
+  margin-top: 0;
+}
+
+.concept-body:not(.concept-body--detail-top)
+  > .concept-part:first-child
+  > .concept-slot:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.concept-part {
+  margin: 0;
+  padding: 0;
+}
+
+.concept-slot {
+  --slot-accent: var(--slot-accent-default);
+  --slot-accent-bg: var(--slot-accent-bg-default);
+  margin: 0;
+  padding: 1.35rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+
+.slot-definition {
+  --slot-accent: var(--slot-accent-definition);
+  --slot-accent-bg: var(--slot-accent-bg-definition);
+}
+
+.slot-how {
+  --slot-accent: var(--slot-accent-how);
+  --slot-accent-bg: var(--slot-accent-bg-how);
+}
+
+.slot-detailed {
+  --slot-accent: var(--slot-accent-detailed);
+  --slot-accent-bg: var(--slot-accent-bg-detailed);
+}
+
+/* Optional-depth Detailed view: ### part title is enough — no "Detailed" slot label */
+.concept-depth-detailed > .slot-detailed > .concept-slot__heading {
+  display: none;
+}
+
+.slot-cases {
+  --slot-accent: var(--slot-accent-cases);
+  --slot-accent-bg: var(--slot-accent-bg-cases);
+}
+
+.slot-avoid,
+.slot-pitfalls {
+  --slot-accent: var(--slot-accent-avoid);
+  --slot-accent-bg: var(--slot-accent-bg-avoid);
+}
+
+.slot-tradeoffs {
+  --slot-accent: var(--slot-accent-tradeoffs);
+  --slot-accent-bg: var(--slot-accent-bg-tradeoffs);
+}
+
+.slot-example {
+  --slot-accent: var(--slot-accent-example);
+  --slot-accent-bg: var(--slot-accent-bg-example);
+}
+
+.slot-thoughts {
+  --slot-accent: var(--slot-accent-thoughts);
+  --slot-accent-bg: var(--slot-accent-bg-thoughts);
+}
+
+.slot-sources {
+  --slot-accent: var(--slot-accent-sources);
+  --slot-accent-bg: var(--slot-accent-bg-sources);
+}
+
+.slot-interviewQuestions {
+  --slot-accent: var(--slot-accent-interview-questions);
+  --slot-accent-bg: var(--slot-accent-bg-interview-questions);
+}
+
+.slot-key {
+  --slot-accent: var(--slot-accent-key);
+  --slot-accent-bg: var(--slot-accent-bg-key);
+}
+
+.slot-advices {
+  --slot-accent: var(--slot-accent-advices);
+  --slot-accent-bg: var(--slot-accent-bg-advices);
+}
+
+.slot-traps {
+  --slot-accent: var(--slot-accent-traps);
+  --slot-accent-bg: var(--slot-accent-bg-traps);
+}
+
+.concept-body:not(.concept-body--detail-top) .concept-slot:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.concept-part + .concept-part {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.concept-part__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+
+.concept-part--detailed-only > .concept-part__title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 0 0 0.75rem;
+  letter-spacing: -0.02em;
+}
+
+.concept-part--detailed-only .concept-slot__body blockquote {
+  margin: 0.85rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border-left: 0;
+  border-radius: 0.5rem;
+  background: color-mix(
+    in srgb,
+    var(--slot-accent-advices) 12%,
+    var(--background)
+  );
+  color: var(--foreground);
+}
+
+.concept-part--detailed-only .concept-slot__body blockquote p {
+  margin: 0;
+}
+
+.concept-part__title + .concept-slot {
+  padding-top: 0.35rem;
+  border-top: 0;
+}
+
+.concept-slot__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.65rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  color: var(--foreground);
+}
+
+.concept-slot__heading::before,
+.concept-slot__heading::after {
+  content: none;
+}
+
+.concept-slot__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  background: var(--slot-accent-bg);
+  color: var(--slot-accent);
+}
+
+.concept-slot__icon svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.concept-slot__body {
+  min-width: 0;
+  color: var(--body-text);
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.slot-thoughts .concept-slot__body {
+  color: var(--thoughts-text);
+}
+
+.slot-sources {
+  --slot-accent: var(--slot-accent-sources);
+  --slot-accent-bg: var(--slot-accent-bg-sources);
+}
+
+.concept-slot__body > *:first-child {
+  margin-top: 0;
+}
+
+.concept-slot__body > *:last-child {
+  margin-bottom: 0;
+}
+
+.concept-slot__body p,
+.concept-slot__body ul,
+.concept-slot__body ol,
+.concept-slot__body table,
+.concept-slot__body pre,
+.concept-slot__body blockquote,
+.concept-slot__body .md-code {
+  margin: 0.5rem 0;
+}
+
+.concept-slot__body ul,
+.concept-slot__body ol {
+  list-style-position: outside;
+  padding-left: 1.25rem;
+}
+
+.concept-slot__body ul {
+  list-style-type: disc;
+}
+
+.concept-slot__body ol {
+  list-style-type: decimal;
+}
+
+.concept-slot__body li {
+  display: list-item;
+  margin: 0.25rem 0;
+}
+
+.concept-slot__body li > p {
+  margin: 0;
+}
+
+/* Detailed numbered sections: cards instead of a nested 1.1.1. wall */
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol {
+  list-style: none;
+  padding: 0;
+  margin: 0.15rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  counter-reset: detailed-section;
+}
+
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol > li {
+  counter-increment: detailed-section;
+  margin: 0;
+  padding: 0.95rem 1.05rem 1.05rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: color-mix(
+    in srgb,
+    var(--slot-accent-detailed) 9%,
+    var(--background)
+  );
+}
+
+.concept-depth-detailed
+  .slot-detailed
+  > .concept-slot__body
+  > ol
+  > li
+  > p:first-child {
+  display: block;
+  margin: 0 0 0.55rem;
+  font-size: 0.98rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.concept-depth-detailed
+  .slot-detailed
+  > .concept-slot__body
+  > ol
+  > li
+  > p:first-child::before {
+  content: counter(detailed-section) ". ";
+  color: var(--slot-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.concept-depth-detailed
+  .slot-detailed
+  > .concept-slot__body
+  > ol
+  > li
+  > p:not(:first-child),
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol > li > ul,
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol > li > ol,
+.concept-depth-detailed
+  .slot-detailed
+  > .concept-slot__body
+  > ol
+  > li
+  > .table-scroll,
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol > li > pre,
+.concept-depth-detailed
+  .slot-detailed
+  > .concept-slot__body
+  > ol
+  > li
+  > .md-code {
+  margin-top: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol > li > ul,
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol > li > ol {
+  padding-left: 1.2rem;
+}
+
+.concept-depth-detailed .slot-detailed > .concept-slot__body > ol > li > ol {
+  list-style-type: lower-alpha;
+}
+
+.slot-intro .concept-slot__body h2,
+.slot-intro .concept-slot__body h3,
+.slot-intro .concept-slot__body h4 {
+  margin-top: 0;
+}
+
+.pros-cons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0.15rem 0 0;
+}
+
+.pros-cons__col {
+  min-width: 0;
+}
+
+.pros-cons__label {
+  margin: 0 0 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+
+@media (max-width: 36rem) {
+  .pros-cons {
+    grid-template-columns: 1fr;
+  }
+}
+
+.concept-slot__body .pros-cons__list,
+.concept-body .pros-cons__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pros-cons__item {
+  margin: 0.35rem 0;
+  padding-left: 1.55rem;
+  position: relative;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--body-text);
+}
+
+.pros-cons__item::before {
+  position: absolute;
+  left: 0;
+  top: 0.12rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+.pros-cons__list--pro .pros-cons__item::before {
+  content: "+";
+  background: var(--pro-marker-bg);
+  color: var(--pro-marker);
+}
+
+.pros-cons__list--con .pros-cons__item::before {
+  content: "−";
+  background: var(--con-marker-bg);
+  color: var(--con-marker);
+}
+
+.concept-slot__body > hr,
+.slot-sources hr {
+  display: none;
+}
+
+.slot-definition .concept-slot__body p,
+.slot-sources .concept-slot__body p {
+  margin: 0;
+}
+
+.slot-sources .concept-slot__body {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--muted-strong);
+}
+
+.slot-sources .concept-slot__body a {
+  color: var(--link-accent);
+  text-decoration: none;
+}
+
+.slot-sources .concept-slot__body a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.slot-cases .concept-slot__body h4 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--cases-heading);
+}
+
+.slot-cases .concept-slot__body h4:first-child {
+  margin-top: 0;
+}
+
+.concept-slot .concept-slot {
+  margin: 0.65rem 0 0;
+}
+
+.concept-body h1,
+.concept-body h2,
+.concept-body h3,
+.concept-body h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.concept-body h4.concept-slot__heading {
+  margin: 0 0 0.65rem;
+}
+
+.concept-slot__body > h4 {
+  margin: 1.15rem 0 0.45rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.concept-body p,
+.concept-body ul,
+.concept-body ol,
+.concept-body table,
+.concept-body pre,
+.concept-body blockquote {
+  margin: 0.75rem 0;
+}
+
+.concept-body ul,
+.concept-body ol {
+  list-style-position: outside;
+  padding-left: 1.25rem;
+}
+
+.concept-body li {
+  display: list-item;
+  margin: 0.25rem 0;
+}
+
+/* Markdown lists often wrap item text in <p>; keep the marker on the first line */
+.concept-body li > p:first-child,
+.concept-slot__body li > p:first-child {
+  display: inline;
+}
+
+.concept-body :not(pre) > code {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  background: var(--code-bg);
+  box-shadow: inset 0 0 0 1px var(--code-border);
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+  box-decoration-break: slice;
+  -webkit-box-decoration-break: slice;
+}
+
+.concept-body .md-code {
+  margin: 0.5rem 0 0;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  border: 1px solid #3f3f46;
+  background: #18181b;
+  color: #d4d4d8;
+}
+
+.concept-body .md-code__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem 0;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: #a1a1aa;
+}
+
+.concept-body .md-code__copy,
+.concept-body .concept-pre__copy {
+  flex-shrink: 0;
+  cursor: pointer;
+  border: 0;
+  border-radius: 0.375rem;
+  padding: 0.2rem 0.45rem;
+  font-family: inherit;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  color: #a1a1aa;
+  background: transparent;
+}
+
+.concept-body .md-code__copy:hover,
+.concept-body .concept-pre__copy:hover {
+  color: #fafafa;
+  background: #27272a;
+}
+
+.concept-body .concept-pre__copy {
+  display: block;
+  margin: 0.75rem 0 0.35rem;
+}
+
+.concept-body pre {
+  overflow-x: auto;
+  background: #18181b;
+  color: #d4d4d8;
+  border: 1px solid #3f3f46;
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.concept-body .md-code pre {
+  margin: 0;
+  padding: 0.65rem 1rem 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.concept-body pre code {
+  display: block;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.concept-body .table-scroll,
+.concept-slot__body .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.concept-body .table-scroll {
+  margin: 0.75rem 0;
+}
+
+.concept-slot__body .table-scroll {
+  margin: 0.5rem 0;
+}
+
+.concept-body .table-scroll > table,
+.concept-slot__body .table-scroll > table {
+  margin: 0;
+}
+
+.concept-body table,
+.concept-slot__body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  background: var(--surface);
+}
+
+.concept-body .table-scroll > table,
+.concept-slot__body .table-scroll > table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.concept-body th,
+.concept-body td {
+  border: 1px solid var(--border-warm);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.concept-body th {
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.concept-body details {
+  margin: 0.75rem 0;
+  background: var(--surface);
+  border: 1px solid var(--border-warm);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.75rem;
+}
+
+article.concept-detail-article .concept-body details {
+  margin: 0;
+}
+
+article.concept-detail-article .concept-body details + details {
+  margin-top: 0.35rem;
+}
+
+.concept-body details > summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--foreground);
+  padding: 0.4rem 0;
+}
+
+.concept-body blockquote {
+  border-left: 3px solid var(--border-warm);
+  padding-left: 0.75rem;
+  color: var(--blockquote);
+}
+
+.concept-body hr {
+  border: 0;
+  border-top: 1px solid var(--border-warm);
+  margin: 1.25rem 0;
+}
+
+.concept-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+#handbook-nav-aside {
+  font-family: var(--font-sans);
+  --nav-chrome-h: 0px;
+  --nav-sticky-inset: var(--nav-chrome-h);
+  --nav-sticky-gap: 6px;
+  --nav-sticky-track: var(--nav-sticky-row);
+  --nav-sticky-row: 40px;
+  --nav-sticky-cover: 0px;
+  overflow-anchor: auto;
+}
+
+/* Concept detail: card padding (matches production scroll pane). */
+article.concept-detail-article .concept-detail-body-scroll .concept-slot {
+  margin-top: 0.75rem;
+  padding: 0.9rem 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  background-clip: padding-box;
+}
+
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-body.concept-body--detail-top
+  .concept-slot:first-child,
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-body.concept-body--detail-top
+  .concept-depth-quick:first-child
+  > .concept-slot:first-child {
+  margin-top: 0;
+}
+
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-slot__heading {
+  margin: 0 0 0.5rem;
+}
+
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-slot__body
+  > :where(p, ul, ol, table, pre, blockquote, .md-code) {
+  margin: 0;
+}
+
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-slot__body
+  > :where(p, ul, ol, table, pre, blockquote, .md-code)
+  + :where(p, ul, ol, table, pre, blockquote, .md-code) {
+  margin-top: 0.65rem;
+}
+
+article.concept-detail-article .concept-detail-body-scroll .concept-body {
+  gap: 0.35rem;
+}
+
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-body.concept-body--detail-top {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+article.concept-detail-article .concept-detail-body-scroll .concept-slot {
+  border-top: 1px solid var(--border);
+}
+
+.slot-interviewQuestions .concept-slot__body ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+}
+
+.slot-interviewQuestions .concept-slot__body li {
+  margin: 0.35rem 0;
+}
+
+.slot-sources .concept-slot__body p {
+  margin: 0;
+}
+
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-body.concept-body--detail-top
+  .concept-part
+  > .concept-slot,
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-body.concept-body--detail-top
+  .concept-depth-quick
+  > .concept-slot,
+article.concept-detail-article
+  .concept-detail-body-scroll
+  .concept-body.concept-body--detail-top
+  .concept-depth-detailed
+  > .concept-slot {
+  padding: 0.9rem 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+/* Quick / Detailed toggle — only when title bar switcher is shown (data attribute set). */
+article.concept-detail-article[data-concept-depth="quick"]
+  .concept-depth-detailed,
+article.concept-detail-article[data-concept-depth="quick"]
+  .concept-part--detailed-only {
+  display: none;
+}
+
+article.concept-detail-article[data-concept-depth="detailed"]
+  .concept-depth-quick,
+article.concept-detail-article[data-concept-depth="detailed"]
+  .concept-part--quick-only,
+article.concept-detail-article[data-concept-depth="detailed"]
+  .concept-part:not(.concept-part--detailed-only):not(
+    :has(.concept-depth-detailed)
+  ) {
+  display: none;
+}
+
+/* Hidden parts stay in the DOM — do not apply “second part” chrome to the next sibling. */
+article.concept-detail-article[data-concept-depth="detailed"]
+  .concept-body.concept-body--detail-top
+  > :is(
+    .concept-part--quick-only,
+    .concept-part:not(.concept-part--detailed-only):not(
+        :has(.concept-depth-detailed)
+      )
+  )
+  + .concept-part {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+article.concept-detail-article[data-concept-depth="quick"]
+  .concept-body.concept-body--detail-top
+  > .concept-part--detailed-only
+  + .concept-part {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Mobile — flat concept detail (must follow desktop slot chrome above). */
+@media (max-width: 767px) {
+  article.concept-detail-article .concept-detail-body-scroll .concept-slot,
+  article.concept-detail-article
+    .concept-detail-body-scroll
+    .concept-body.concept-body--detail-top
+    .concept-part
+    > .concept-slot,
+  article.concept-detail-article
+    .concept-detail-body-scroll
+    .concept-body.concept-body--detail-top
+    .concept-depth-quick
+    > .concept-slot,
+  article.concept-detail-article
+    .concept-detail-body-scroll
+    .concept-body.concept-body--detail-top
+    .concept-depth-detailed
+    > .concept-slot {
+    margin-top: 1.65rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  article.concept-detail-article
+    .concept-detail-body-scroll
+    .concept-body.concept-body--detail-top
+    .concept-slot:first-child,
+  article.concept-detail-article
+    .concept-detail-body-scroll
+    .concept-body.concept-body--detail-top
+    .concept-depth-quick:first-child
+    > .concept-slot:first-child,
+  article.concept-detail-article
+    .concept-detail-body-scroll
+    .concept-body.concept-body--detail-top
+    .concept-depth-quick
+    > .concept-slot:first-child {
+    margin-top: 0;
+  }
+
+  article.concept-detail-article
+    .concept-detail-body-scroll
+    .concept-body.concept-body--detail-top
+    .concept-part
+    + .concept-part {
+    margin-top: 1.65rem;
+    padding-top: 0;
+    border-top: 0;
+  }
+}

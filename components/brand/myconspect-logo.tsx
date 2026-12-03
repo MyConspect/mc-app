@@ -48,7 +48,7 @@ export function MyConspectLogo({ className }: { className?: string }) {
         .join(" ")}
     >
       <MyConspectMark className="shrink-0" />
-      <span className="text-[15px] font-semibold leading-none tracking-tight">
+      <span className="hidden text-[15px] font-semibold leading-none tracking-tight md:inline">
         MyConspect
       </span>
     </span>

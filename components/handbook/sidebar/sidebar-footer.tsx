@@ -1,9 +1,10 @@
-import Link from "next/link";
+"use client";
+
 import {
-  BookIcon,
   GitHubIcon,
   LinkedInIcon,
 } from "@/components/assets/icons/footer-social";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { siteUpdatedDisplay } from "@/lib/site-updated";
 
 const GITHUB_URL = "https://github.com/MyConspect/mc-app";
@@ -17,12 +18,8 @@ export function SidebarFooter() {
 
   return (
     <footer className="relative z-10 shrink-0 border-t border-border bg-surface px-3 pb-2.5 pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Link href="/" className={iconLinkClass} aria-label="MyConspect home">
-            <BookIcon />
-          </Link>
-          <span className="h-4 w-px bg-border" aria-hidden />
+      <div className="handbook-sidebar-footer-bar flex items-center justify-between gap-2">
+        <div className="flex min-w-0 shrink items-center gap-1.5">
           <a
             href={GITHUB_URL}
             className={iconLinkClass}
@@ -41,8 +38,15 @@ export function SidebarFooter() {
           >
             <LinkedInIcon />
           </a>
+          <span
+            className="mx-0.5 h-4 w-px shrink-0 bg-border md:hidden"
+            aria-hidden
+          />
+          <div className="shrink-0 md:hidden">
+            <ThemeToggle />
+          </div>
         </div>
-        <div className="text-right text-[11px] leading-snug text-muted-foreground">
+        <div className="handbook-sidebar-footer-meta shrink-0 text-right text-[11px] leading-snug text-muted-foreground">
           <div>Last updated</div>
           <time dateTime={dateTime}>{label}</time>
         </div>

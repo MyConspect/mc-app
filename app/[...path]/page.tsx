@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ConceptTitleBar } from "@/components/handbook/concept-title-bar";
+import { ConceptDetailArticle } from "@/components/handbook/concept-detail-article";
 import {
   getHandbookConceptPage,
   getHandbookPageHtml,
@@ -29,10 +29,14 @@ export default async function HandbookPathPage({
     const { prev, next } = conceptPagerNeighbors(nav.rows, pathname);
     return (
       <div className="handbook-page">
-        <article className="concept-detail-article">
-          <ConceptTitleBar title={concept.title} prev={prev} next={next} />
-          <div dangerouslySetInnerHTML={{ __html: concept.bodyHtml }} />
-        </article>
+        <ConceptDetailArticle
+          title={concept.title}
+          bodyHtml={concept.bodyHtml}
+          showDepthSwitcher={concept.showDepthSwitcher}
+          locale={locale}
+          prev={prev}
+          next={next}
+        />
       </div>
     );
   }

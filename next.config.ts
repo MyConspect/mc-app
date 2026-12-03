@@ -7,6 +7,20 @@ const nextConfig: NextConfig = {
       static: 31_536_000,
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/conspect/computer-science/core/:path*",
+        destination: "/conspect/computer-science/intro/:path*",
+        permanent: true,
+      },
+      {
+        source: "/conspect/computer-science/algorithms/algorithms/:path*",
+        destination: "/conspect/computer-science/algorithms/intro/:path*",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
