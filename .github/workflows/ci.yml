@@ -13,11 +13,19 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Require mc-content PAT
+        run: |
+          if [ -z "${MC_CONTENT_PAT}" ]; then
+            echo "::error::Add repo secret MC_CONTENT_PAT with read access to MyConspect/mc-content (GITHUB_TOKEN cannot read other private repos)."
+            exit 1
+          fi
+        env:
+          MC_CONTENT_PAT: ${{ secrets.MC_CONTENT_PAT }}
       - uses: actions/checkout@v4
         with:
           repository: MyConspect/mc-content
           path: mc-content
-          token: ${{ secrets.MC_CONTENT_PAT || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.MC_CONTENT_PAT }}
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -44,11 +52,19 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      - name: Require mc-content PAT
+        run: |
+          if [ -z "${MC_CONTENT_PAT}" ]; then
+            echo "::error::Add repo secret MC_CONTENT_PAT with read access to MyConspect/mc-content."
+            exit 1
+          fi
+        env:
+          MC_CONTENT_PAT: ${{ secrets.MC_CONTENT_PAT }}
       - uses: actions/checkout@v4
         with:
           repository: MyConspect/mc-content
           path: mc-content
-          token: ${{ secrets.MC_CONTENT_PAT || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.MC_CONTENT_PAT }}
       - name: Require Vercel secrets
         run: |
           missing=
