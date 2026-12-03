@@ -10,6 +10,7 @@ import {
   sidebarChildrenIndexed,
 } from "@/lib/nav/sidebar-index";
 import { slugify } from "@/lib/nav/slug";
+import type { NoteSearchEntry } from "@/lib/nav/search-sidebar";
 import type { ContentLocale } from "@/lib/i18n/locales";
 import type { SidebarRow } from "@/lib/nav/types";
 import type { ParsedTopic } from "@/lib/parse/parse";
@@ -24,6 +25,7 @@ export type CatalogNavBuild = {
   rows: SidebarRow[];
   pages: HandbookPage[];
   pageByHref: Map<string, HandbookPage>;
+  noteSearch: NoteSearchEntry[];
 };
 
 /** Study `##` titles like `1. Foundations` — drop ordinal prefix in nav labels only. */
@@ -32,6 +34,16 @@ function sidebarGroupLabel(group: string): string {
 }
 
 /** Hub topic files — catalog children only; no parse concept rows. */
+function noteBodyBlob(searchText?: string): string {
+  return (searchText ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function noteSearchBlob(title: string, searchText?: string): string {
+  const titleBlob = title.toLowerCase().replace(/\s+/g, " ").trim();
+  const bodyBlob = noteBodyBlob(searchText);
+  return bodyBlob.length === 0 ? titleBlob : `${titleBlob} ${bodyBlob}`.trim();
+}
+
 function isCatalogHubMarkdown(
   markdownBasename: string | undefined,
   catalogSegment?: string,
@@ -105,6 +117,7 @@ export function buildSidebarFromCatalog(
 ): CatalogNavBuild {
   const drafts: SidebarRowDraft[] = [];
   const pages: HandbookPage[] = [];
+  const noteSearch: NoteSearchEntry[] = [];
   const ordered = [...catalog].sort((a, b) => a.step - b.step);
 
   for (const node of ordered) {
@@ -258,8 +271,16 @@ export function buildSidebarFromCatalog(
       title: concept.title,
       html: conceptHtml(concept.title, concept.html),
     });
+    const title = concept.titleSearchText?.trim() || concept.title;
+    noteSearch.push({
+      rowId: draft.id,
+      href: row.href,
+      section: draft.section,
+      blob: noteSearchBlob(title, concept.searchText),
+      bodyBlob: noteBodyBlob(concept.searchText),
+    });
   }
 
   const pageByHref = new Map(pages.map((page) => [page.href, page]));
-  return { rows, pages, pageByHref };
+  return { rows, pages, pageByHref, noteSearch };
 }

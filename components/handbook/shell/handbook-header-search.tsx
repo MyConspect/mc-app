@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-
-type SearchMode = "titles" | "notes";
+import {
+  useHandbookSearch,
+  type HandbookSearchMode,
+} from "@/components/handbook/context/handbook-search-context";
 
 function IconSearch() {
   return (
@@ -38,8 +39,8 @@ function ModeButton({
 }: {
   active: boolean;
   label: string;
-  value: SearchMode;
-  onSelect: (mode: SearchMode) => void;
+  value: HandbookSearchMode;
+  onSelect: (mode: HandbookSearchMode) => void;
 }) {
   return (
     <button
@@ -60,15 +61,11 @@ function ModeButton({
 }
 
 export function HandbookHeaderSearch() {
-  const [query, setQuery] = useState("");
-  const [mode, setMode] = useState<SearchMode>("titles");
+  const { query, setQuery, mode, setMode } = useHandbookSearch();
 
   const placeholder = mode === "notes" ? "Search in notes…" : "Search topics…";
 
-  const inputPaddingRight =
-    query.length > 0
-      ? "pr-[4.75rem] max-sm:pr-[4.25rem] sm:pr-[6.25rem] md:pr-[9.75rem]"
-      : "pr-3 max-sm:pr-9 sm:pr-[4.25rem] md:pr-[7.75rem]";
+  const inputPaddingRight = "pr-3 max-sm:pr-9 sm:pr-[4.25rem] md:pr-[7.75rem]";
 
   return (
     <div
@@ -97,25 +94,6 @@ export function HandbookHeaderSearch() {
           ].join(" ")}
         />
       </label>
-      {query.length > 0 ? (
-        <button
-          type="button"
-          aria-label="Clear search"
-          title="Clear search"
-          onClick={() => setQuery("")}
-          className="absolute right-[4.5rem] top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-zinc-100 hover:text-foreground max-sm:right-9 sm:right-[4.5rem] md:right-[9rem] dark:hover:bg-zinc-800"
-        >
-          <svg aria-hidden viewBox="0 0 24 24" className="size-4">
-            <path
-              d="M6 6l12 12M18 6L6 18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      ) : null}
       <div
         role="radiogroup"
         aria-label="Search mode"

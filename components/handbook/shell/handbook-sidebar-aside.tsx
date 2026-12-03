@@ -27,8 +27,8 @@ export function HandbookSidebarAside({
       aria-hidden={layout === "panel" && collapsed ? true : undefined}
       className={`flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-border bg-surface font-sans ${layoutClass} ${className}`.trim()}
     >
-      <div className="handbook-sidebar-chrome flex shrink-0 flex-col gap-2 border-b border-border px-3 py-[4.5px]">
-        <div className="handbook-sidebar-section-switcher h-[36px]">
+      <div className="handbook-sidebar-chrome flex shrink-0 flex-col gap-2 border-b border-border px-3 py-[var(--handbook-sidebar-chrome-pad-y)]">
+        <div className="handbook-sidebar-section-switcher h-[var(--handbook-sidebar-section-switcher-height)]">
           <SidebarSectionSwitcher />
         </div>
         <BookmarksPanel />

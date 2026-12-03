@@ -1,3 +1,4 @@
+import { buildSearchBlobById } from "@/lib/nav/search-sidebar";
 import { isConceptRowId } from "@/lib/nav/row-id";
 import type { HandbookSection, SidebarRow } from "@/lib/nav/types";
 
@@ -5,6 +6,7 @@ export type NavIndexes = {
   childIndex: Map<string | null, SidebarRow[]>;
   idById: Map<string, SidebarRow>;
   hrefByHref: Map<string, SidebarRow>;
+  searchBlobById: Map<string, string>;
 };
 
 const navIndexesCache = new WeakMap<SidebarRow[], NavIndexes>();

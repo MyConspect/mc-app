@@ -1,6 +1,22 @@
 import { sidebarChildrenIndexed } from "@/lib/nav/sidebar-index";
 import type { SidebarRow } from "@/lib/nav/types";
 
+/** Branch row ids that must show expanded chevrons for a flat visible list. */
+export function branchParentIdsForVisibleRows(
+  visibleRows: SidebarRow[],
+  idById: Map<string, SidebarRow>,
+): Set<string> {
+  const parentIds = new Set<string>();
+  for (const row of visibleRows) {
+    let parentId = row.parentId;
+    while (parentId) {
+      parentIds.add(parentId);
+      parentId = idById.get(parentId)?.parentId ?? null;
+    }
+  }
+  return parentIds;
+}
+
 /** Branch rows on the pathname chain that should start expanded. */
 export function expandedIdsFromChain(
   pathChain: SidebarRow[],

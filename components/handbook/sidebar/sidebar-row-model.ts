@@ -18,8 +18,7 @@ function stickyRowRadiusClass(stickyIndex: number, stackSize: number): string {
 }
 
 export function rowShellClass(
-  active: boolean,
-  open: boolean,
+  pathHighlight: boolean,
   sticky: boolean,
   stickyIndex: number,
   stickyStackSize: number,
@@ -29,7 +28,7 @@ export function rowShellClass(
     : "rounded-md";
   const shell = [SIDEBAR_ROW_SHELL, radius, sticky ? "sticky z-20" : ""];
 
-  if (!active && !open) {
+  if (!pathHighlight) {
     return [...shell, SIDEBAR_ROW_IDLE].join(" ");
   }
 

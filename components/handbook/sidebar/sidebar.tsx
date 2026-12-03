@@ -16,6 +16,9 @@ export function Sidebar() {
     expandedForTree,
     childIndex,
     onToggle,
+    searching,
+    noteSnippetsByRowId,
+    searchHighlightQuery,
   } = useSidebarTree();
 
   const asideRef = useRef<HTMLDivElement>(null);
@@ -40,13 +43,16 @@ export function Sidebar() {
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3"
       >
         <div className="h-2 shrink-0" aria-hidden />
-        <nav aria-label="Handbook">
+        <nav aria-label={searching ? "Search results" : "Handbook"}>
           <ul className="flex flex-col gap-0">
             {visibleRows.map((row) => {
               const active = pathname === row.href;
-              const open = expandedForTree.has(row.id);
+              const open = searching ? false : expandedForTree.has(row.id);
+              const pathHighlight = searching
+                ? active
+                : active || expandedForTree.has(row.id);
               const stickyIndex = stickyPathIndex.get(row.id);
-              const sticky = stickyIndex !== undefined;
+              const sticky = !searching && stickyIndex !== undefined;
 
               return (
                 <li key={row.id} className="contents">
@@ -55,12 +61,16 @@ export function Sidebar() {
                     pathname={pathname}
                     childIndex={childIndex}
                     open={open}
+                    pathHighlight={pathHighlight}
                     active={active}
                     sticky={sticky}
                     stickyIndex={stickyIndex}
                     stickyStackSize={stickyStackSize}
                     activeRowRef={activeRowRef}
                     onToggle={onToggle}
+                    flatSearch={searching}
+                    noteSnippet={noteSnippetsByRowId.get(row.id)}
+                    searchHighlightQuery={searchHighlightQuery}
                   />
                 </li>
               );

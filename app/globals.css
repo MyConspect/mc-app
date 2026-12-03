@@ -43,6 +43,12 @@
   --handbook-sidebar-width: 310px;
   --handbook-sidebar-footer-height: 52px;
   --handbook-sidebar-collapsed-rail: 26px;
+  --handbook-sidebar-chrome-pad-y: 4.5px;
+  --handbook-sidebar-section-switcher-height: 36px;
+  --handbook-sidebar-section-switcher-center: calc(
+    var(--handbook-sidebar-chrome-pad-y) +
+      var(--handbook-sidebar-section-switcher-height) / 2
+  );
   --background: var(--color-background);
   --foreground: var(--color-foreground);
   --surface: var(--color-surface);

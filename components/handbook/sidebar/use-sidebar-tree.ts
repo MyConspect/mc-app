@@ -1,11 +1,18 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import {
   breadcrumbChain,
   sidebarChildrenIndexed,
 } from "@/lib/nav/sidebar-index";
+import {
+  matchRowIdsForNotes,
+  matchRowIdsForTopics,
+  normalizeSearchQuery,
+  noteSearchSnippet,
+  searchVisibleMatchRows,
+} from "@/lib/nav/search-sidebar";
 import {
   collectVisibleSidebarRows,
   expandedIdsFromChain,
@@ -13,6 +20,7 @@ import {
   stickyPathIndexFromChain,
 } from "@/lib/nav/sidebar-tree";
 import { useHandbookNav } from "@/components/handbook/context/handbook-nav-context";
+import { useHandbookSearch } from "@/components/handbook/context/handbook-search-context";
 import { findSectionRootId, sectionFromPathname } from "@/lib/nav/section";
 import type { HandbookSection, SidebarRow } from "@/lib/nav/types";
 
@@ -26,10 +34,15 @@ export type SidebarTreeModel = {
   expandedForTree: Set<string>;
   childIndex: ReturnType<typeof useHandbookNav>["childIndex"];
   onToggle: (id: string, parentId: string | null) => void;
+  searching: boolean;
+  noteSnippetsByRowId: ReadonlyMap<string, string>;
+  searchHighlightQuery: string;
 };
 
 export function useSidebarTree(): SidebarTreeModel {
-  const { nodes, childIndex } = useHandbookNav();
+  const { nodes, childIndex, noteSearch } = useHandbookNav();
+  const { query, mode } = useHandbookSearch();
+  const deferredQuery = useDeferredValue(query);
   const pathname = usePathname();
   const rootSection = sectionFromPathname(pathname);
 
@@ -72,15 +85,66 @@ export function useSidebarTree(): SidebarTreeModel {
     expandedForTree = pathExpandedIds;
   }
 
+  const searching = normalizeSearchQuery(deferredQuery).length > 0;
+
   const visibleRows = useMemo(() => {
     if (sectionRootId === null) return [];
-    const out: SidebarRow[] = [];
-    collectVisibleSidebarRows(childIndex, sectionRootId, expandedForTree, out);
-    return out;
-  }, [childIndex, sectionRootId, expandedForTree]);
+    if (!searching) {
+      const out: SidebarRow[] = [];
+      collectVisibleSidebarRows(
+        childIndex,
+        sectionRootId,
+        expandedForTree,
+        out,
+      );
+      return out;
+    }
+    const matchIds =
+      mode === "titles"
+        ? matchRowIdsForTopics(nodes, rootSection, deferredQuery)
+        : matchRowIdsForNotes(noteSearch, rootSection, deferredQuery);
+    return searchVisibleMatchRows(childIndex, sectionRootId, matchIds);
+  }, [
+    childIndex,
+    deferredQuery,
+    expandedForTree,
+    mode,
+    nodes,
+    noteSearch,
+    rootSection,
+    searching,
+    sectionRootId,
+  ]);
+
+  const noteSnippetsByRowId = useMemo((): ReadonlyMap<string, string> => {
+    if (!searching || mode !== "notes") {
+      return new Map();
+    }
+    const q = normalizeSearchQuery(deferredQuery);
+    if (q.length === 0) {
+      return new Map();
+    }
+    const map = new Map<string, string>();
+    for (const entry of noteSearch) {
+      if (entry.section !== rootSection) {
+        continue;
+      }
+      if (!entry.blob.includes(q)) {
+        continue;
+      }
+      const snippet = noteSearchSnippet(entry.bodyBlob, deferredQuery);
+      if (snippet.length > 0) {
+        map.set(entry.rowId, snippet);
+      }
+    }
+    return map;
+  }, [deferredQuery, mode, noteSearch, rootSection, searching]);
 
   const onToggle = useCallback(
     (id: string, parentId: string | null) => {
+      if (searching) {
+        return;
+      }
       setExpandedIds((prev) => {
         const next = new Set(prev);
         if (next.has(id)) {
@@ -96,7 +160,7 @@ export function useSidebarTree(): SidebarTreeModel {
         return next;
       });
     },
-    [childIndex],
+    [childIndex, searching],
   );
 
   return {
@@ -109,5 +173,9 @@ export function useSidebarTree(): SidebarTreeModel {
     expandedForTree,
     childIndex,
     onToggle,
+    searching,
+    noteSnippetsByRowId,
+    searchHighlightQuery:
+      searching && mode === "notes" ? deferredQuery.trim() : "",
   };
 }
