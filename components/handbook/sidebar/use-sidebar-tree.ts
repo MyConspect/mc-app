@@ -1,13 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import {
   breadcrumbChain,
   sidebarChildrenIndexed,
@@ -75,10 +69,13 @@ export function useSidebarTree(): SidebarTreeModel {
   const stickyStackSize = stickyPathIndex.size;
 
   const [expandedIds, setExpandedIds] = useState(() => pathExpandedIds);
+  const [trackedPathExpanded, setTrackedPathExpanded] =
+    useState(pathExpandedIds);
 
-  useEffect(() => {
+  if (pathExpandedIds !== trackedPathExpanded) {
+    setTrackedPathExpanded(pathExpandedIds);
     setExpandedIds(pathExpandedIds);
-  }, [pathname, pathExpandedIds]);
+  }
 
   const expandedForTree = expandedIds;
 
