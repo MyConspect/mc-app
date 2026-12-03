@@ -41,9 +41,9 @@ export function ConceptDetailArticle({
   const storedDepth = useSyncExternalStore(
     subscribeConceptDepth,
     readConceptDepth,
-    () => "quick",
+    (): ConceptDepth => "quick",
   );
-  const depth = showDepthSwitcher ? storedDepth : "quick";
+  const depth: ConceptDepth = showDepthSwitcher ? storedDepth : "quick";
   const bodyRef = useRef<HTMLDivElement>(null);
   const { query, mode } = useHandbookSearch();
   const deferredQuery = useDeferredValue(query);

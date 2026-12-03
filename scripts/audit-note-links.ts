@@ -4,7 +4,6 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { buildPhaseCatalog } from "../lib/catalog/expand-catalog";
 import { PHASE1_CATALOG } from "../lib/catalog/minimal";
 import { DEFAULT_CONTENT_LOCALE } from "../lib/i18n/locales";
 import { getHandbookNav } from "../lib/nav/build-nav-for-locale";
@@ -15,7 +14,7 @@ import { resourcesRoot } from "../lib/resourcesRoot";
 const locale = DEFAULT_CONTENT_LOCALE;
 const notesRoot = path.join(resourcesRoot(), locale);
 
-const catalog = buildPhaseCatalog(PHASE1_CATALOG);
+const catalog = PHASE1_CATALOG;
 const inCatalog = new Set(
   catalog.map((n) => n.markdownBasename).filter(Boolean) as string[],
 );
